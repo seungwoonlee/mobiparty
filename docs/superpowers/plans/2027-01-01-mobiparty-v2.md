@@ -2,7 +2,7 @@
 
 > **작업하는 에이전트에게:** 필수 하위 스킬: superpowers:subagent-driven-development 또는 superpowers:executing-plans로 작업 단위마다 진행한다. 단계는 체크박스(`- [ ]`)로 표시한다.
 
-상태: **사용자 승인 대기. 승인 전에는 코드를 만들지 않는다.**
+상태: **작업 0 진행 중.** 작업 1부터는 시험 결과를 반영한 뒤 사용자 확인을 받고 시작한다.
 
 **목표:** 접속한 길드원끼리 갈 수 있는 곳을 알려 주고 "갈래요"를 모으는 서비스를 Cloudflare 위에 만든다.
 
@@ -62,12 +62,12 @@
 
 **파일:** 만들기 `spike/`(끝나면 지움), `docs/spike-results.md`
 
-- [ ] **1단계:** `git init`, `.gitignore`(`node_modules`, `dist`, `target`, `.wrangler`, `.dev.vars`, `.env`, `spike`)를 만들고 지금 상태를 첫 커밋으로 남긴다. GitHub에는 올리지 않는다.
-- [ ] **2단계:** 알림 시험용 Worker를 만든다. 비밀 주소로만 열리는 한 화면에 "알림 허용"과 "10초 뒤 보내기" 버튼을 두고 `@pushforge/builder`로 보낸다. 길드 정보는 넣지 않는다.
+- [x] **1단계:** `git init`, `.gitignore`(`node_modules`, `dist`, `target`, `.wrangler`, `.dev.vars`, `.env`, `spike`)를 만들고 지금 상태를 첫 커밋으로 남긴다. GitHub에는 올리지 않는다.
+- [x] **2단계:** 알림 시험용 Worker를 만든다. 비밀 주소로만 열리는 한 화면에 "알림 허용"과 "10초 뒤 보내기" 버튼을 두고 `@pushforge/builder`로 보낸다. 길드 정보는 넣지 않는다.
 - [ ] **3단계:** 사용자가 `npx wrangler login`을 한 뒤 배포하고, 아이폰 12(홈 화면에 추가)와 갤럭시 기기에서 **화면을 잠근 채** 알림을 받는다.
-- [ ] **4단계:** 커넥터용 CLI 기록 스크립트를 만든다. `get_my_info`, `get_activity`, `get_growth_guide`, `get_quests`를 10초마다 읽어 **바뀐 값만** 적는다. 조회 명령만 쓴다. 사용자가 평소처럼 레이드 한 번, 어비스 한 번을 도는 동안 켜 둔다.
+- [ ] **4단계:** CLI 기록 스크립트(`spike/record/record.mjs`, 만들고 시험함)로 `get_my_info`, `get_activity`, `get_growth_guide`, `get_quests`, `get_current_environment`를 10초마다 읽어 **바뀐 값만** 적는다. 조회 명령만 쓴다. `GameSpaceDisplayName`(지금 있는 곳 이름)으로 레이드 안인지 알 수 있을 가능성이 크다. MobiMate에는 카브락 "먼 바다의 바위 협곡", 에이렐 "먼 바다의 춤추는 바람"이 적혀 있다. 사용자가 평소처럼 레이드 한 번, 어비스 한 번을 도는 동안 켜 둔다.
 - [ ] **5단계:** 기록에서 (가) 레이드 안에 있음을 알 수 있는 값, (나) 끝낸 레이드를 알 수 있는 값을 찾는다. (나)는 `get_quests`의 "카브락 토벌 완료", "에이렐 토벌 완료" 같은 제목과, 레이드 `RemainingCount`가 줄어든 순간을 함께 본다. 크라테야와 스카스의 제목은 아직 모른다.
-- [ ] **6단계:** 결과를 적고 시험용 Worker와 `spike/`를 지운다.
+- [ ] **6단계:** 결과를 적고 시험용 Worker와 `spike/`를 지운다. 공개 전에 `workers.dev` 이름을 사용자가 고른 것으로 바꾼다(첫 배포 때 `mobiparty-push-spike`로 자동 등록됨).
 
 | 시험 | 안 되면 |
 |---|---|
@@ -317,7 +317,7 @@ export function decide(world: World, log: Log, now: number): Alert[];   // World
 ```rust
 fn config() -> (String, String)                                  // 서버 주소, 초대코드
 fn token_get() -> Option<String>; fn token_set(t: String) -> Result<(), String>; fn token_clear() -> Result<(), String>
-fn run_cli(cmd: String) -> Result<String, String>                // 허용 목록: get_my_info, get_activity, get_growth_guide, get_quests
+fn run_cli(cmd: String) -> Result<String, String>                // 허용 목록: get_my_info, get_activity, get_growth_guide, get_quests, get_current_environment
 fn pick_cli() -> Result<String, String>                          // 사용자가 게임 폴더의 CLI를 고른다
 fn open_board(ticket: String) -> Result<(), String>              // 430×860 창으로 /open#입장권
 ```
