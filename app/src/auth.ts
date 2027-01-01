@@ -12,6 +12,9 @@ export const hash = async (token: string): Promise<string> =>
 export const same = async (given: unknown, secret: string | undefined): Promise<boolean> =>
   typeof given === "string" && !!secret && (await hash(given)) === (await hash(secret));
 
+/** 400일은 브라우저가 허용하는 가장 긴 기간. 실제 만료는 서버가 90일 미사용으로 정한다 */
+export const setCookie = (token: string): string => `${COOKIE}=${token}; Path=/; Secure; HttpOnly; SameSite=Lax; Max-Age=${token ? 34_560_000 : 0}`;
+
 /** 커넥터는 Bearer, 웹은 쿠키 */
 export function credential(req: Request): { token: string; kind: "connector" | "web" } | null {
   const bearer = req.headers.get("authorization")?.match(/^Bearer (.+)$/)?.[1];

@@ -1,8 +1,8 @@
 import { DurableObject } from "cloudflare:workers";
-import { credential, hash, newToken, same } from "./auth";
-import { Store, type Info, type Member } from "./store";
+import { credential, hash, newToken, same, setCookie } from "./auth";
+import { Store, type Info, type Session } from "./store";
 
-const HOUR = 3_600_000, MAX_BODY = 8_192;
+const MINUTE = 60_000, HOUR = 60 * MINUTE, DAY = 24 * HOUR, KICKED = 4003, MAX_BODY = 8_192;
 
 /** 사용자에게 그대로 보여 줄 수 있는 거절 */
 class Refuse extends Error {
@@ -22,6 +22,10 @@ async function readBody(req: Request): Promise<Body> {
   return v as Body;
 }
 
+const withCookie = (token: string) => { const r = json({}); r.headers.set("set-cookie", setCookie(token)); return r; };
+/** 쿠키로 들어오는 요청과 쿠키를 새로 주는 요청은 우리 화면에서 온 것만 받는다 */
+const sameOrigin = (req: Request) => { if (req.headers.get("origin") !== new URL(req.url).origin) throw new Refuse(403, "허용되지 않은 요청입니다."); };
+
 /** 앞뒤와 겹친 공백을 정리하고, 눈에 같은 글자는 같은 값으로 만든다 */
 const clean = (v: unknown, max: number): string => {
   const s = typeof v === "string" ? v.normalize("NFC").replace(/[\s\p{C}]+/gu, " ").trim() : "";
@@ -40,11 +44,18 @@ export class Guild extends DurableObject<Cloudflare.Env> {
   constructor(ctx: DurableObjectState, env: Cloudflare.Env) {
     super(ctx, env);
     this.store = new Store(ctx.storage);
+    ctx.blockConcurrencyWhile(async () => { if ((await ctx.storage.getAlarm()) === null) await ctx.storage.setAlarm(Date.now() + DAY); });
+  }
+
+  async alarm() {
+    this.store.sweep(Date.now());
+    await this.ctx.storage.setAlarm(Date.now() + DAY);
   }
 
   async fetch(req: Request): Promise<Response> {
     try {
-      return json(await this.route(req, new URL(req.url)));
+      const r = await this.route(req, new URL(req.url));
+      return r instanceof Response ? r : json(r);
     } catch (e) {
       if (e instanceof Refuse) return json({ error: e.message }, e.status);
       console.error(e);
@@ -74,22 +85,65 @@ export class Guild extends DurableObject<Cloudflare.Env> {
         if (r === "last") throw new Refuse(409, "관리자가 한 명은 있어야 합니다.");
         return {};
       }
+      case "POST /api/admin/remove": {
+        const id = this.id(await this.adminBody(req)), r = this.store.remove(id, Date.now());
+        if (r === "missing") throw new Refuse(404, "없는 회원입니다.");
+        if (r === "last") throw new Refuse(409, "관리자가 한 명은 있어야 합니다.");
+        this.kick(`m:${id}`);
+        return {};
+      }
+      case "POST /api/device/code": {
+        const me = await this.active(req), expiresAt = Date.now() + 5 * MINUTE, code = this.store.newCode(me.id, me.device, expiresAt);
+        return { code, url: `${url.origin}/link#${code}`, expiresAt };
+      }
+      case "POST /api/device/link": return this.link(req);
+      case "POST /api/ticket": {
+        const me = await this.active(req);
+        if (me.kind !== "connector") throw new Refuse(403, "커넥터에서만 할 수 있습니다.");
+        const ticket = newToken();
+        this.store.addTicket("pass", await hash(ticket), me.id, me.device, Date.now() + 30_000);
+        return { ticket };
+      }
+      case "POST /api/open": return this.open(req);
+      case "GET /api/devices": {
+        const me = await this.active(req), here = me.parent ?? me.device;
+        return { devices: this.store.devices(me.id).map(({ member, ...d }) => ({ ...d, current: d.id === here })) };
+      }
+      case "POST /api/device/revoke": {
+        const b = await readBody(req), me = await this.active(req), id = this.id(b);
+        if (!this.store.ownsDevice(me.id, id)) throw new Refuse(404, "없는 기기입니다.");
+        this.disconnect(id);
+        return {};
+      }
+      case "POST /api/logout": this.disconnect((await this.auth(req)).device); return withCookie("");
+      case "POST /api/leave": {
+        const { id } = await this.auth(req);
+        if (!this.store.leave(id)) throw new Refuse(409, "관리자가 한 명은 있어야 합니다. 다른 관리자를 정한 뒤 탈퇴해 주세요.");
+        this.kick(`m:${id}`);
+        return withCookie("");
+      }
+      case "GET /api/ws": return this.openSocket(req, url);
     }
     throw new Refuse(404, "없는 주소입니다.");
   }
 
-  private async auth(req: Request): Promise<Member> {
+  private async auth(req: Request): Promise<Session> {
     const c = credential(req);
-    const m = c && this.store.byToken(await hash(c.token), c.kind);
+    const m = c && this.store.byToken(await hash(c.token), c.kind, Date.now());
     if (!m) throw new Refuse(401, "다시 연결해 주세요.");
     // 쿠키는 다른 사이트가 보낸 요청에도 붙을 수 있다
     const writes = req.method !== "GET" || req.headers.has("upgrade");
-    if (c.kind === "web" && writes && req.headers.get("origin") !== new URL(req.url).origin) throw new Refuse(403, "허용되지 않은 요청입니다.");
+    if (c.kind === "web" && writes) sameOrigin(req);
     return m;
   }
-  private async admin(req: Request): Promise<Member> {
+  private async active(req: Request): Promise<Session> {
     const m = await this.auth(req);
-    if (m.state !== "active" || !m.admin) throw new Refuse(403, "관리자만 할 수 있습니다.");
+    if (m.state !== "active") throw new Refuse(403, "길드장의 승인을 기다리고 있습니다.");
+    return m;
+  }
+  private async admin(req: Request): Promise<Session> {
+    const m = await this.active(req);
+    if (!m.admin) throw new Refuse(403, "관리자만 할 수 있습니다.");
     return m;
   }
   /** 본문을 받는 동안 권한이 바뀔 수 있어 본문을 먼저 읽고 권한을 나중에 확인한다 */
@@ -101,6 +155,64 @@ export class Guild extends DurableObject<Cloudflare.Env> {
   private id(b: Body): number {
     if (!Number.isSafeInteger(b.id)) throw new Refuse(400, "보낸 내용을 읽을 수 없습니다.");
     return b.id as number;
+  }
+
+  private kick(tag: string) {
+    for (const ws of this.ctx.getWebSockets(tag)) ws.close(KICKED, "연결이 끊겼습니다.");
+  }
+  private disconnect(device: number) {
+    const all = [device, ...this.store.children(device)];
+    this.store.dropDevice(device);
+    for (const d of all) this.kick(`d:${d}`);
+  }
+  private send(tag: string, message: object) {
+    for (const ws of this.ctx.getWebSockets(tag)) {
+      try { ws.send(JSON.stringify(message)); } catch { /* 막 닫히는 중인 연결 */ }
+    }
+  }
+
+  /** 연결 번호를 웹 쿠키로 바꾼다 */
+  private async link(req: Request) {
+    sameOrigin(req);
+    const b = await readBody(req), token = newToken(), tokenHash = await hash(token), now = Date.now();
+    if (!this.store.attempt("link", ipOf(req), 10, 10 * MINUTE, now)) throw new Refuse(429, "너무 여러 번 시도했습니다. 10분 뒤에 다시 해 주세요.");
+    const t = this.store.useTicket("link", typeof b.code === "string" ? b.code : "", now);
+    if (!t) throw new Refuse(410, "번호가 맞지 않거나 시간이 지났습니다. 새 번호를 받아 주세요.");
+    const label = clean(b.label, 40) || "이름 없는 기기";
+    this.store.addWeb(t.member, label, tokenHash, null, now);
+    this.send(`m:${t.member}`, { type: "device_added", label });
+    return withCookie(token);
+  }
+
+  /** 커넥터가 연 모집 화면을 로그인시킨다 */
+  private async open(req: Request) {
+    sameOrigin(req);
+    const b = await readBody(req), c = credential(req), token = newToken(), now = Date.now();
+    const [key, tokenHash, old] = await Promise.all([hash(String(b.ticket)), hash(token), c ? hash(c.token) : ""]);
+    const t = this.store.useTicket("pass", key, now);
+    if (!t) throw new Refuse(401, "시간이 지났습니다. 커넥터에서 다시 열어 주세요.");
+    // 같은 커넥터가 전에 연 화면이면 쓰던 쿠키를 그대로 둔다. 열려 있는 창이 끊기지 않는다
+    if (c?.kind === "web" && this.store.byToken(old, "web", now)?.parent === t.device) return {};
+    for (const d of this.store.children(t.device)) this.disconnect(d);
+    this.store.addWeb(t.member, "모집 화면", tokenHash, t.device, now);
+    return withCookie(token);
+  }
+
+  /** 커넥터는 입장권, 웹은 쿠키로 들어온다 */
+  private async openSocket(req: Request, url: URL): Promise<Response> {
+    if (req.headers.get("upgrade") !== "websocket") throw new Refuse(426, "WebSocket으로 연결해 주세요.");
+    const given = url.searchParams.get("ticket");
+    let who: { member: number; device: number } | undefined;
+    if (given) {
+      who = this.store.useTicket("pass", await hash(given), Date.now());
+      if (!who) throw new Refuse(401, "다시 연결해 주세요.");
+    } else {
+      const me = await this.active(req);
+      who = { member: me.id, device: me.device };
+    }
+    const [client, server] = Object.values(new WebSocketPair()) as [WebSocket, WebSocket];
+    this.ctx.acceptWebSocket(server, [`m:${who.member}`, `d:${who.device}`]);
+    return new Response(null, { status: 101, webSocket: client });
   }
 
   private async join(req: Request) {

@@ -39,3 +39,41 @@ export async function approve(admin: string, name: string) {
 
 export const sql = (q: string, ...v: (string | number | null)[]) =>
   runInDurableObject(env.GUILD.get(env.GUILD.idFromName("guild")), (_, s) => s.storage.sql.exec(q, ...v).toArray());
+
+/** 승인까지 끝난 길드원의 커넥터 토큰 */
+export async function joined(admin: string, name: string) {
+  const { token } = await join(name);
+  const r = await approve(admin, name);
+  if (r.status !== 200) throw new Error(`승인 실패 ${r.status}`);
+  return token;
+}
+
+/** 쿠키를 주는 주소로 보내고 쿠키 값을 꺼낸다 */
+export async function cookieFrom(path: string, body: unknown, o: { ip?: string; origin?: string | null; cookie?: string } = {}) {
+  const headers: Record<string, string> = { "cf-connecting-ip": o.ip ?? "203.0.113.9" };
+  if (o.origin !== null) headers.origin = o.origin ?? ORIGIN;
+  if (o.cookie) headers.cookie = `__Host-mp=${o.cookie}`;
+  const r = await exports.default.fetch(ORIGIN + path, { method: "POST", headers, body: JSON.stringify(body) });
+  const set = r.headers.get("set-cookie") ?? "";
+  await r.text();
+  return { status: r.status, set, cookie: set.match(/^__Host-mp=([^;]*)/)?.[1] };
+}
+
+export const ticket = async (token: string) => (await call("/api/ticket", {}, { token })).body.ticket as string;
+
+/** 휴대폰을 연결하고 쿠키를 돌려준다 */
+export async function phone(token: string, label = "휴대폰", ip?: string) {
+  const { code } = (await call("/api/device/code", {}, { token })).body;
+  return (await cookieFrom("/api/device/link", { code, label }, { ip })).cookie!;
+}
+
+export async function socket(o: { ticket?: string; cookie?: string; origin?: string }) {
+  const headers: Record<string, string> = { upgrade: "websocket" };
+  if (o.cookie) { headers.cookie = `__Host-mp=${o.cookie}`; headers.origin = o.origin ?? ORIGIN; }
+  const r = await exports.default.fetch(ORIGIN + "/api/ws" + (o.ticket ? `?ticket=${o.ticket}` : ""), { headers });
+  const ws = r.webSocket, got: any[] = [];
+  const closed = new Promise<number>((done) => ws?.addEventListener("close", (e) => done(e.code)));
+  ws?.addEventListener("message", (e) => got.push(JSON.parse(e.data as string)));
+  ws?.accept();
+  return { status: r.status, ws, got, closed };
+}

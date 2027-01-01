@@ -2,7 +2,7 @@
 
 > **작업하는 에이전트에게:** 필수 하위 스킬: superpowers:subagent-driven-development 또는 superpowers:executing-plans로 작업 단위마다 진행한다. 단계는 체크박스(`- [ ]`)로 표시한다.
 
-상태: **작업 2까지 완료.** 작업 0은 다른 레이드·어비스 기록과 시험 화면 지우기만 남았다. 작업은 `mobiparty-v2` 브랜치에서 한다.
+상태: **작업 3까지 완료.** 작업 0은 다른 레이드·어비스 기록과 시험 화면 지우기만 남았다. 작업은 `mobiparty-v2` 브랜치에서 한다.
 
 **목표:** 접속한 길드원끼리 갈 수 있는 곳을 알려 주고 "갈래요"를 모으는 서비스를 Cloudflare 위에 만든다.
 
@@ -180,9 +180,11 @@ export type Device = { id: number; member: number; kind: "connector" | "web"; la
 | `GET /api/devices`, `POST /api/device/revoke` `{id}`, `POST /api/logout`, `POST /api/leave` | 본인 기기 목록, 끊기, 로그아웃, 탈퇴 |
 | `POST /api/admin/remove` `{id}` | 내보내기 |
 
+커넥터가 연 모집 화면의 쿠키는 그 커넥터에 딸린 기기(`device.parent`)로 두어 목록에 따로 보이지 않고 커넥터와 함께 끊긴다. 새 표를 만드는 작업(4, 5, 6, 7)은 **`Store.wipe`에 그 표를 더하고, 내보내기·탈퇴 때 지워지는 시험을 그 작업에 넣는다.**
+
 번호와 입장권은 주소의 `#` 뒤에 두어 서버 기록에 남지 않게 한다.
 
-- [ ] **1단계: 시험을 쓴다.**
+- [x] **1단계: 시험을 쓴다.**
   - 번호는 한 번 쓰면 두 번째는 410, 5분 1초 뒤 410
   - 틀린 번호 5번 → 맞는 번호도 410. 여러 번호를 바꿔 가며 찍는 것도 IP마다 10분에 10번을 넘으면 429
   - 입장권은 31초 뒤 401, 두 번째 사용 401
@@ -191,8 +193,8 @@ export type Device = { id: number; member: number; kind: "connector" | "web"; la
   - 내보낸 기록은 30일 뒤, 답 없는 신청은 7일 뒤 지워지고, 90일 안 쓴 기기는 401
   - 탈퇴하면 `char`, `push_sub`, `device`가 바로 0줄
   - 마지막 관리자는 탈퇴하거나 관리자에서 내려올 수 없다(409)
-- [ ] **2~4단계:** 실패 확인 → 구현 → `npx vitest run test/device.test.ts` 통과. 날짜가 지난 것은 하루 한 번 DO 알람에서 지운다.
-- [ ] **5단계:** 커밋 `기기 연결과 끊기 추가`
+- [x] **2~4단계:** 실패 확인 → 구현 → `npx vitest run test/device.test.ts` 통과. 날짜가 지난 것은 하루 한 번 DO 알람에서 지운다.
+- [x] **5단계:** 커밋 `기기 연결과 끊기 추가`
 
 ## 작업 4: 접속과 캐릭터 기억
 
