@@ -1,0 +1,16 @@
+{
+  "$schema": "../gen/schemas/desktop-schema.json",
+  "identifier": "default",
+  "description": "Capability for the main window",
+  "windows": [
+    "main"
+  ],
+  "permissions": [
+    "core:default",
+    "notification:default",
+    "core:window:allow-show",
+    "core:window:allow-hide",
+    "core:tray:allow-set-tooltip",
+    "core:tray:allow-get-by-id"
+  ]
+}

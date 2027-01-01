@@ -1,0 +1,18 @@
+<!doctype html>
+<html lang="ko">
+  <head>
+    <meta charset="UTF-8" />
+    <link rel="stylesheet" href="/src/styles.css" />
+    <title>MobiParty</title>
+    <script type="module" src="/src/main.ts" defer></script>
+  </head>
+  <body>
+    <form id="form">
+      <label for="name">캐릭터명</label>
+      <input id="name" required maxlength="20" list="history" autocomplete="off" />
+      <datalist id="history"></datalist>
+      <button>연결</button>
+    </form>
+    <p id="status" class="status">트레이 아이콘을 누르면 메뉴가 나옵니다.</p>
+  </body>
+</html>

@@ -1,0 +1,206 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>MobiParty 모집 화면 시안</title>
+<!-- 버려도 되는 시안. 서버와 커넥터에 연결하지 않으며 길드원은 모두 가짜다. -->
+<link href="https://fonts.googleapis.com/css2?family=Gowun+Batang:wght@700&family=IBM+Plex+Sans+KR:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+:root{--night:#0d0d0f;--deep:#000;--surface:#1a1a1d;--surface2:#26262a;--line:#45454c;--text:#f3f0ea;--muted:#adadb5;--ember:#ffb45a;--탱:#8db8ff;--힐:#86ddb0;--딜:#ff9a8f;--display:"Gowun Batang",serif;--body:"IBM Plex Sans KR",system-ui,sans-serif;color-scheme:dark}
+*{box-sizing:border-box}[hidden]{display:none!important}
+body{margin:0;background:var(--deep);color:var(--text);font:15px/1.45 var(--body);-webkit-font-smoothing:antialiased;word-break:keep-all}
+button,input,select{font:inherit;color:inherit}button{cursor:pointer;touch-action:manipulation}
+:focus-visible{outline:2px solid var(--ember);outline-offset:2px}
+h1,h2,h3,p{margin:0}h1,h2{font-family:var(--display);letter-spacing:-.01em}h1{font-size:20px}h2{font-size:17px}
+.page{display:flex;justify-content:center;align-items:flex-start;gap:20px;flex-wrap:wrap}
+.app{width:100%;max-width:430px;border:0 solid #2a2a2f;background:var(--night);padding:max(12px,env(safe-area-inset-top)) 12px 16px}
+.sim{width:100%;max-width:430px;padding:14px 12px 28px;display:grid;gap:10px;font-size:14px}
+@media(min-width:800px){.page{padding:16px}.app{border-radius:22px;border-width:1px;overflow:clip}.sim{width:300px;position:sticky;top:16px;padding-top:4px}}
+.btn{min-height:44px;padding:0 15px;border-radius:12px;border:1px solid var(--line);background:var(--surface2);font-weight:600;white-space:nowrap}
+.fire{background:var(--ember);border-color:var(--ember);color:#2a1a08}.plain{background:none}
+.btn:disabled{opacity:.45;cursor:default}
+.muted{color:var(--muted);font-size:13px}
+
+.top{display:flex;gap:10px;align-items:center;margin-bottom:10px}
+.me{flex:1;min-width:0;min-height:44px;text-align:left;background:var(--surface);border:0;border-radius:12px;padding:5px 11px;font-size:13px;line-height:1.35}
+.me b{font-size:15px}.me small{display:block;color:var(--muted);font-size:12.5px}
+.ask{display:flex;gap:8px;align-items:center;background:var(--surface);border-radius:12px;padding:6px 6px 6px 11px;margin-bottom:10px;font-size:13.5px}.ask span{flex:1}
+.head{display:flex;align-items:center;gap:10px;margin:4px 0 8px}.head .btn{margin-left:auto}
+
+.place{padding:10px 0;border-top:1px solid #2a2a2f;scroll-margin-top:90px}
+.place.full{margin:0 -12px;padding:12px;background:linear-gradient(#3d2b15,#1d1610);border-color:var(--ember)}
+.place.flash{animation:flash 1.2s}@keyframes flash{from{background:#ffb45a55}}
+.line{display:flex;align-items:center;gap:10px}.what{flex:1;min-width:0}
+.what h3{font-size:16px;font-weight:600}.what h3 span{font-weight:500;color:var(--muted);margin-left:5px}
+.state{font-size:13.5px;color:var(--muted)}.state b{color:var(--ember);font-weight:600}
+.seats{display:grid;grid-template-columns:repeat(4,1fr);gap:5px;margin-top:8px}
+.seat{--c:var(--muted);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;min-width:0;min-height:62px;padding:5px 3px;border-radius:12px;border:1px dashed color-mix(in srgb,var(--c) 55%,transparent);color:var(--muted);font-size:13px}
+.seat i,.who i{font-style:normal;font-weight:600;font-size:12px;color:var(--c)}
+.seat .face{width:32px;height:32px}.seat span{max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.seat.on{border:1px solid transparent;background:color-mix(in srgb,var(--c) 24%,var(--night));color:var(--text)}
+.seat.mine{border-color:var(--ember)}
+.탱{--c:var(--탱)!important}.힐{--c:var(--힐)!important}.딜{--c:var(--딜)!important}
+.extra{margin-top:7px;font-size:13px;color:var(--muted);display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.link{background:none;border:0;padding:6px 0;text-decoration:underline;text-underline-offset:3px;font-size:13px;color:var(--text)}
+.done{display:flex;gap:8px;margin-top:10px}.done .btn{flex:1;padding:0 8px}
+.roster b{width:100%;font-weight:600}.roster{margin-top:8px;font-size:13.5px;display:flex;flex-wrap:wrap;gap:2px 12px}
+details{border-top:1px solid #2a2a2f;font-size:13.5px}summary{padding:11px 0;cursor:pointer;color:var(--muted)}
+.fold{display:flex;gap:6px;align-items:center;padding:3px 0}.fold .btn{min-height:36px;font-size:13px;padding:0 11px}
+.people{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}
+.who{--c:var(--muted);background:var(--surface);border-radius:9px;padding:4px 9px;font-size:13px;display:flex;gap:5px}.who em{font-style:normal;color:var(--muted)}
+
+.toasts{position:sticky;top:8px;height:0;z-index:5}
+.toast{display:flex;width:100%;background:#f4f1ea;color:#23263c;border-radius:16px;box-shadow:0 10px 30px #0009;margin-bottom:6px;animation:drop .25s}
+@keyframes drop{from{transform:translateY(-20px);opacity:0}}
+.toast button{background:none;border:0;color:inherit;text-align:left;padding:10px 12px}.toast .go{flex:1}.toast .x{padding:0 15px;font-size:20px}
+.toast b{display:block;font-size:14.5px}.toast span{font-size:13.5px}
+
+dialog{border:0;padding:16px;width:min(430px,100%);max-width:none;margin:auto auto 0;border-radius:20px 20px 0 0;background:var(--night);color:var(--text);max-height:92dvh;overflow:auto}
+dialog::backdrop{background:#000b}
+@media(min-width:800px){dialog{margin:auto;border-radius:20px}}
+.pick{display:grid;grid-template-columns:84px 1fr;gap:8px 6px;margin:12px 0;align-items:start;font-size:13.5px}
+.pick>span{padding-top:9px;color:var(--muted)}.pick div{display:flex;flex-wrap:wrap;gap:6px}
+.chip{min-height:38px;padding:0 10px;border-radius:10px;border:1px solid var(--line);background:none;font-size:13.5px}
+.chip[aria-pressed=true]{background:var(--ember);border-color:var(--ember);color:#2a1a08;font-weight:600}.chip:disabled{opacity:.4}
+output{font:700 30px/1.2 var(--display);color:var(--ember)}
+input[type=range]{width:100%;height:36px;accent-color:var(--ember);margin:2px 0 0;display:block}
+.marks{display:flex;justify-content:space-between;font-size:12.5px;color:var(--muted)}
+.can{background:var(--surface);border-radius:12px;padding:10px 12px;margin:10px 0}
+.acts{display:flex;gap:8px;margin-top:12px}.acts .fire{flex:1}
+.char{display:grid;gap:4px;padding:9px 0;border-top:1px solid #2a2a2f;font-size:13.5px}
+.char input{width:100%;height:44px;border-radius:10px;border:1px solid var(--line);background:var(--deep);padding:0 11px;font-size:16px}
+.toggle{display:flex;gap:10px;align-items:center;padding:11px 0;border-top:1px solid #2a2a2f}.toggle input{width:22px;height:22px;accent-color:var(--ember)}
+.sim select{width:100%;height:44px;border-radius:10px;background:var(--surface);border:1px solid var(--line);padding:0 8px}
+.sim .row{display:flex;flex-wrap:wrap;gap:8px}.sim ol{margin:0;padding-left:20px;color:var(--muted);font-size:13px}
+.camp{display:block;width:calc(100% + 24px);margin:0 -12px 6px}
+.flame{transform-origin:215px 92px;animation:flick 1.6s ease-in-out infinite alternate}@keyframes flick{from{transform:scale(.95,.93)}to{transform:scale(1.03,1.06)}}
+.art{width:46px;height:46px;flex:none;border-radius:13px;display:block}.face{width:24px;height:24px;flex:none;display:block}
+.me{display:flex;align-items:center;gap:8px}.me .face{width:34px;height:34px}.who{align-items:center;padding:3px 9px 3px 4px}
+.toast .go{display:flex;gap:10px;align-items:center}.toast .art{width:40px;height:40px}
+.pickhead{display:flex;gap:10px;align-items:center}
+/* 작은 창: 던전마다 한 줄 */
+@media(max-height:440px) and (min-width:200px),(max-width:300px){.camp,.seats,.extra,.roster,.online,.ask,details{display:none}.place{padding:5px 0}.place.full{padding:6px 12px}.art{width:32px;height:32px;border-radius:9px}h2{font-size:15px}.line .btn,.head .btn{min-height:36px;padding:0 10px}}
+@media(prefers-reduced-motion:reduce){*{animation:none!important}}
+</style>
+</head>
+<body>
+<div class="page">
+  <main class="app"><div class="toasts" id="toasts" role="status"></div><div id="app"></div></main>
+  <aside class="sim" id="sim"></aside>
+</div>
+<dialog id="dlg"></dialog>
+<script>
+const D=[["crateya","크라테야","입문",4,85500,90000,103500,3000],["crateya","크라테야","어려움",4,112000,118000,135500,3900],["scars","적월의 스카스","매우 어려움",4,104500,110000,126500,4000],["airel","에이렐","어려움",4,43500,50000,57500,0],["airel","에이렐","매우 어려움",4,79000,83000,95500,3500],["cavrak","카브락","입문",8,65000,72000,82500,2500],["cavrak","카브락","어려움",8,90000,95000,109000,3700],["cavrak","카브락","매우 어려움",8,109000,115000,126500,4400],["abyss","시즌3 어비스","입문",4,88000,93000,106500,2500],["abyss","시즌3 어비스","어려움",4,105000,111000,127000,3200]]
+ .map(([id,name,tier,size,min,rec,over,res],i)=>({k:i,id,name,tier,size,min,rec,over,res,full:name+" "+tier}));
+const TYPES=[["레이드 4인",d=>d.size==4&&d.id!="abyss"],["레이드 8인",d=>d.size==8],["어비스",d=>d.id=="abyss"]];
+const ROLE={전사:"탱",기사:"탱",빙결술사:"탱",힐러:"힐",사제:"힐",수도사:"힐"},role=j=>ROLE[j]||"딜",RN={탱:"탱커",힐:"힐러",딜:"딜러",무:"아무나"};
+const ch=(name,job,cp,res,done=[])=>({name,job,cp,res,done});
+const JOB={전사:"⚔️",기사:"🛡️",빙결술사:"❄️",힐러:"🌿",사제:"✨",수도사:"🙏",궁수:"🏹",장궁병:"🎯",화염술사:"🔥",음유시인:"🎵"},job=c=>`${JOB[c.job]||"🗡️"} ${c.job}`;
+const HAIR=["#6b4a3a","#e3b35c","#a8556b","#54627f","#d9d3e6","#3c3550","#c9764a"];
+// 48x48 얼굴. 모자로 역할을 구분한다: 탱 투구, 힐 꽃 두건, 딜 뾰족모자
+const faceIn=c=>{const h=HAIR[[...(c.name||c.job)].reduce((a,x)=>a+x.charCodeAt(),0)%7],r=role(c.job);
+ const hat={탱:'<path d="M8 23C8 9 16 5 24 5s16 4 16 18l-5-3H13z" fill="#8db8ff"/><path d="M22 5h4v17h-4z" fill="#5f8de0"/><path d="M24 6c1-5 7-6 9-3-3 0-5 2-6 5z" fill="#ffb45a"/>',힐:'<path d="M7 27C6 11 15 6 24 6s18 5 17 21c-3-8-9-11-17-11S10 19 7 27z" fill="#86ddb0"/><g fill="#fff"><circle cx="34" cy="11" r="3"/><circle cx="39" cy="13" r="3"/><circle cx="35" cy="16" r="3"/></g><circle cx="36" cy="13.3" r="2" fill="#ffb45a"/>',딜:'<path d="M5 20c8-4 30-4 38 0-2 4-36 4-38 0z" fill="#d96b61"/><path d="M12 18C15 9 20 3 33 1c-3 4-1 9 3 17-6-2-18-2-24 0z" fill="#ff9a8f"/><path d="M12 18c6-3 18-3 24 0l-1-4c-6-2-16-2-21 0z" fill="#ffe0a8"/>'}[r];
+ return`<path d="M7 27c0-13 7-19 17-19s17 6 17 19c0 8-2 13-5 15H12c-3-2-5-7-5-15z" fill="${h}"/><circle cx="24" cy="29" r="14" fill="#ffe3cc"/><path d="M10 27c3-7 8-9 13-9 7 0 12 3 15 9-5-1-9-3-12-6-4 4-9 6-16 6z" fill="${h}"/><g fill="#3a2f3f"><ellipse cx="18.5" cy="30" rx="1.8" ry="2.5"/><ellipse cx="29.5" cy="30" rx="1.8" ry="2.5"/></g><g fill="#ff9f93" opacity=".65"><circle cx="14.5" cy="34" r="2.3"/><circle cx="33.5" cy="34" r="2.3"/></g><path d="M21.5 35q2.5 2.3 5 0" fill="none" stroke="#9a5a54" stroke-width="1.5" stroke-linecap="round"/>${hat}`};
+const face=c=>`<svg class="face" viewBox="0 0 48 48" aria-hidden="true">${faceIn(c)}</svg>`;
+const ART={crateya:'<rect width="48" height="48" fill="#6b2b35"/><path d="M0 48 15 20h18l15 28z" fill="#3b2238"/><path d="M15 20h18l-4 7-4-3-3 9-3-8z" fill="#ff8a4a"/><path d="M24 18c-7-3-5-9-1-14 0 4 6 5 5 10-1 2-2 3-4 4z" fill="#ffc45e"/><circle cx="10" cy="12" r="1.5" fill="#ffb45a"/><circle cx="38" cy="9" r="2" fill="#ffb45a"/>',
+scars:'<rect width="48" height="48" fill="#35193c"/><circle cx="25" cy="20" r="14" fill="#e5484f"/><circle cx="20" cy="16" r="3" fill="#c5343f"/><circle cx="30" cy="24" r="4" fill="#c5343f"/><path d="M0 48V36l7-5 5 4 6-8 5 9 7-4 6 5 7-7 5 5v13z" fill="#1c0f26"/><path d="M8 12q4-4 6 0 2-4 6 0-4-1-6 3-2-4-6-3z" fill="#1c0f26"/>',
+airel:'<rect width="48" height="48" fill="#2b6f7c"/><g fill="none" stroke="#d6fff2" stroke-width="3.5" stroke-linecap="round"><path d="M6 18h24a6 6 0 1 0-6-6"/><path d="M12 26h26a5 5 0 1 1-5 5"/><path d="M5 34h17a5 5 0 1 1-5 5"/></g><path d="M38 9q5 0 5 5-5 0-5-5z" fill="#9be8a8"/>',
+cavrak:'<rect width="48" height="48" fill="#4b3a78"/><path d="M10 6q9 2 12 9h6q4-7 12-9-1 9-6 13 4 7 0 14l-7 11h-6l-7-11q-4-7 0-14-4-4-4-13z" fill="#191428"/><path d="m14 23 8 3-5 3zM34 23l-8 3 5 3z" fill="#ffb45a"/><path d="M21 39h1M26 39h1" stroke="#ffb45a" stroke-width="2" stroke-linecap="round"/>',
+abyss:'<rect width="48" height="48" fill="#1e3f74"/><path d="M8 48V22a16 16 0 0 1 32 0v26z" fill="#8f9cc9"/><path d="M13 48V23a11 11 0 0 1 22 0v25z" fill="#150f33"/><path d="M24 36a9 9 0 1 1 7-9c0 5-10 6-10 0 0-3 5-3 5 0" fill="none" stroke="#a98bff" stroke-width="2.5" stroke-linecap="round"/><g fill="#fff"><circle cx="6" cy="9" r="1"/><circle cx="42" cy="12" r="1.3"/></g>'};
+const art=id=>`<svg class="art" viewBox="0 0 48 48" aria-hidden="true">${ART[id]}</svg>`;
+// 모닥불에 둘러앉은 접속자. 8명까지 그리고 나머지는 숫자로 적는다.
+function camp(){const X=[150,280,108,322,66,364,26,404],Y=[66,66,60,60,64,64,58,58],ppl=S.online.slice(0,8);
+ return`<svg class="camp" viewBox="0 0 430 118" role="img" aria-label="모닥불 앞에 ${S.online.length}명이 모여 있어요"><rect width="430" height="118" fill="#0d0d0f"/><circle cx="385" cy="22" r="12" fill="#f5e6b8"/><circle cx="379" cy="19" r="11" fill="#0d0d0f"/><g fill="#f1ede2"><circle cx="40" cy="18" r="1.2"/><circle cx="96" cy="30" r="1"/><circle cx="160" cy="14" r="1.4"/><circle cx="262" cy="24" r="1"/><circle cx="318" cy="12" r="1.3"/></g><path d="M0 88 18 46l12 24 16-38 18 44 14-26 18 38zM430 88l-16-44-14 26-18-40-16 42-14-22-20 38z" fill="#1c1d22"/><path d="M0 92q215-26 430 0v26H0z" fill="#1b241d"/><ellipse cx="215" cy="98" rx="105" ry="17" fill="#ffb45a" opacity=".22"/>${ppl.map((p,i)=>{const c=S.P[p][0],k={탱:"#5f8de0",힐:"#4fae80",딜:"#d96b61"}[role(c.job)];return`<g transform="translate(${X[i]-19} ${Y[i]-19})"><path d="M5 46q1-14 14-14t14 14z" fill="${k}"/><svg width="38" height="38" viewBox="0 0 48 48">${faceIn(c)}</svg></g>`}).join("")}<g class="flame"><path d="M215 94c-20 0-22-18-11-29 1 6 4 7 6 6-3-12 4-19 11-25-1 10 15 18 13 33-1 9-8 15-19 15z" fill="#ff8a4a"/><path d="M215 94c-11 0-12-11-5-17 1 4 3 4 4 3 0-6 3-9 6-11 0 6 7 10 6 17-1 5-5 8-11 8z" fill="#ffd66e"/></g><path d="m194 99 42-9M194 90l42 9" stroke="#8a5638" stroke-width="7" stroke-linecap="round"/>${S.online.length>8?`<text x="215" y="114" text-anchor="middle" fill="#f1ede2" font-size="12">외 ${S.online.length-8}명</text>`:""}</svg>`}
+let S;
+function reset(){S={me:0,rest:false,online:[0,1,2,3,4,5,6],join:{},recruit:{},sent:new Set,log:[],focus:9,
+ P:[[ch("가온","전사",113200,4300,["crateya","airel"]),ch("","사제",94200,3100,["airel"])],[ch("나래사제","사제",112500,4600)],[ch("하람","궁수",114800,4900)],[ch("빅클라우드","화염술사",113900,4200)],[ch("루미","음유시인",96300,3900),ch("루미힐","힐러",93500,3800)],[ch("단비","빙결술사",95800,3800)],[ch("도토리","장궁병",91200,3400)],[ch("모래","힐러",84600,3200)]]};
+ toasts.innerHTML="";D.forEach(d=>S.join[d.k]=[]);render();alerts()}
+const nf=n=>n.toLocaleString("ko-KR"),esc=s=>s.replace(/[&<>"]/g,c=>`&#${c.charCodeAt()};`),nm=c=>esc(c.name||c.job+" 부캐"),who=c=>c.name?`${nm(c)}(${c.job})`:nm(c);
+const ok=(c,d,cp)=>c.cp>=cp&&c.res>=d.res&&!c.done.includes(d.id);
+const bar=d=>S.recruit[d.k]?S.recruit[d.k].floor:d.rec, entry=d=>S.recruit[d.k]?S.recruit[d.k].floor:d.min;
+const charFor=(p,d,cp)=>S.P[p].find(c=>ok(c,d,cp));
+const slots=d=>d.size==4?["탱","힐","딜","딜"]:["탱","힐",..."무무무무무무"];
+// 명단을 자리에 앉힌다. 역할이 겹친 사람은 extra로 남긴다.
+function seat(d){const s=slots(d).map(r=>({r})),extra=[];for(const j of S.join[d.k]){const r=role(j.c.job);const t=s.find(x=>!x.j&&x.r==r)||s.find(x=>!x.j&&x.r=="무");t?t.j=j:extra.push(j)}return{s,extra,miss:s.filter(x=>!x.j).map(x=>x.r)}}
+// 접속자(부캐 포함)만으로 자리를 모두 채울 수 있는지. 한 사람은 한 자리만 쓴다.
+function possible(d,must){const need=slots(d);const ppl=S.online.filter(p=>charFor(p,d,bar(d)));if(must!=null&&!ppl.includes(must))return false;if(ppl.length<need.length)return false;
+ const fit=(p,r)=>S.P[p].some(c=>ok(c,d,bar(d))&&(r=="무"||role(c.job)==r));
+ const go=(i,used)=>i==need.length?must==null||used.has(must):ppl.some(p=>{if(used.has(p)||!fit(p,need[i]))return false;used.add(p);const y=go(i+1,used);used.delete(p);return y});return go(0,new Set)}
+const best=id=>D.filter(d=>d.id==id&&possible(d,S.me)).pop();
+const inMe=d=>S.join[d.k].some(j=>j.p==S.me);
+const lack=m=>{const c={};m.forEach(r=>c[r]=(c[r]||0)+1);return Object.entries(c).map(([r,n])=>r=="무"?`역할 무관 ${n}명`:`${RN[r]} ${n}명`).join(", ")};
+function visible(){const v=new Set;for(const id of new Set(D.map(d=>d.id))){const m=D.filter(d=>d.id==id&&charFor(S.me,d,d.rec)).pop(),b=best(id);m&&v.add(m);b&&v.add(b)}
+ D.forEach(d=>{if(S.join[d.k].length||S.recruit[d.k])v.add(d)});
+ const score=d=>S.join[d.k].length?seat(d).miss.length:possible(d)?50:90;return[...v].sort((a,b)=>score(a)-score(b)||b.rec-a.rec)}
+const short=d=>{const n=S.online.filter(p=>charFor(p,d,bar(d))).length;return n<d.size?`조건에 맞는 접속자 ${n}명, ${d.size-n}명 부족`:"탱커나 힐러가 부족해요"};
+const mark=(r,name,c,cls="")=>`<div class="seat ${r} ${cls}" ${c?`title="${RN[r]}, ${c.job}"`:""}>${c?face(c):`<i>${r=="무"?"":r}</i>`}<span>${name}</span></div>`;
+function place(d){const{s,extra,miss}=seat(d),n=S.join[d.k].length,mine=inMe(d),c=charFor(S.me,d,entry(d)),rc=S.recruit[d.k],full=!miss.length;
+ let st=full?`<b>🎉 ${d.size}명 모였어요</b>`:n?(miss.length==1?`<b>🔥 ${miss[0]=="무"?"":RN[miss[0]]+" "}1명만 더 있으면 돼요</b>`:`${n}명 모임, ${lack(miss)} 더 필요`):possible(d)?"✨ 지금 바로 갈 수 있어요":short(d);
+ const call=!full&&S.P.map((_,p)=>p).filter(p=>!S.online.includes(p)).map(p=>charFor(p,d,bar(d))).filter(c=>c&&(miss.includes(role(c.job))||miss.includes("무")));
+ return`<section class="place ${full?"full":""}" id="p${d.k}"><div class="line">${art(d.id)}<div class="what"><h3>${d.name}<span>${d.tier}</span></h3><p class="state">${st}</p></div>${c||mine?`<button class="btn ${mine||!n&&!possible(d)?"plain":"fire"}" data-a="join" data-k="${d.k}" aria-label="${d.full} ${mine?"취소":"갈래요"}">${mine?"취소":"갈래요"}</button>`:""}</div>
+ ${n?`<div class="seats">${s.map(x=>x.j?mark(role(x.j.c.job),nm(x.j.c),x.j.c,"on"+(x.j.p==S.me?" mine":"")):mark(x.r,x.r=="무"?"빈자리":"기다려요")).join("")}</div>`:""}
+ ${extra.length?`<p class="extra">역할이 겹친 사람: ${extra.map(j=>`${nm(j.c)}(${j.c.job})`).join(", ")}</p>`:""}
+ ${rc?`<p class="extra">📣 ${nm(rc.by)} 모집, 전투력 ${nf(rc.floor)} 이상 <button class="link" data-a="stop" data-k="${d.k}">모집 끝내기</button></p>`:""}
+ ${!mine&&c&&c!=S.P[S.me][0]?`<p class="extra">${who(c)}로 갈 수 있어요</p>`:""}
+ ${call&&call.length?`<p class="extra">💤 접속하면 갈 수 있는 사람: ${call.map(c=>`${nm(c)}(${c.job})`).join(", ")} <button class="link" data-a="call" data-k="${d.k}">부르는 문구 복사</button></p>`:""}
+ ${full?`<div class="roster"><b>게임에서 파티를 만들어 주세요</b>${s.map(x=>`<span>${nm(x.j.c)} ${job(x.j.c)}</span>`).join("")}</div><div class="done"><button class="btn plain" data-a="names" data-k="${d.k}">이름 복사</button><button class="btn fire" data-a="made" data-k="${d.k}">게임에서 만들었어요</button></div>`:""}</section>`}
+const reason=d=>{const cs=S.P[S.me];return cs.every(c=>c.done.includes(d.id))?"이번 주에 끝냄":charFor(S.me,d,d.min)?"":cs.some(c=>c.cp>=d.min&&!c.done.includes(d.id))?`마도 저항 ${nf(d.res)} 필요`:`전투력 ${nf(d.min)} 필요`};
+function render(){const f=document.activeElement?.dataset,me=S.P[S.me],cur=me[0],v=visible(),rest=D.filter(d=>!v.includes(d)),open=app.querySelector("details")?.open;
+ const un=me.find(c=>!c.name);
+ app.innerHTML=`<header class="top"><h1>MobiParty</h1><button class="me" data-a="me" aria-label="내 캐릭터 보기">${face(cur)}<span><b>${nm(cur)}</b> ${job(cur)}${S.rest?" 😴 오늘은 쉬기":""}<small>전투력 ${nf(cur.cp)}, 마도 저항 ${nf(cur.res)}</small></span></button></header>${camp()}
+ ${un?`<div class="ask"><span>👋 새로 접속한 ${un.job} 캐릭터의 이름을 알려 주세요</span><button class="btn" data-a="me">이름 적기</button></div>`:""}
+ <div class="head"><h2>어디 갈래요?</h2><button class="btn" data-a="recruit">📣 파티 모집</button></div>
+ ${v.map(place).join("")}
+ <details ${open?"open":""}><summary>다른 난이도 ${rest.length}곳</summary>${rest.map(d=>{const r=reason(d);return`<div class="fold">${r?"":`<button class="btn" data-a="join" data-k="${d.k}" aria-label="${d.full} 갈래요">갈래요</button>`}<span>${d.full}</span><span class="muted">${r}</span></div>`}).join("")}</details>
+ <section class="online"><h2>접속 중 ${S.online.length}명</h2><div class="people">${S.online.map(p=>{const c=S.P[p][0];return`<span class="who ${role(c.job)}">${face(c)}${nm(c)} <i>${c.job}</i><em>${nf(c.cp)}</em></span>`}).join("")}</div></section>`;
+ sim.innerHTML=`<h2>연습용 조작</h2><p class="muted">실제 화면에는 없는 부분입니다. 가짜 길드원을 움직여 봅니다.</p>
+ <label>길드원이 갈 곳<select data-a="focus">${D.map(d=>`<option value="${d.k}" ${d.k==S.focus?"selected":""}>${d.full}</option>`).join("")}</select></label>
+ <div class="row"><button class="btn" data-a="bot">길드원 한 명 누르기</button><button class="btn" data-a="login" ${S.online.includes(7)?"disabled":""}>모래(힐러) 접속</button><button class="btn plain" data-a="reset">처음부터</button></div>
+ <h3>나에게 온 알림 ${S.log.length}개</h3><ol>${S.log.map(t=>`<li>${t}</li>`).join("")}</ol>`;
+ if(f?.a)[...document.querySelectorAll(`[data-a="${f.a}"]`)].find(e=>e.dataset.k==f.k)?.focus({preventScroll:true})}
+function toast(title,body,k){const t=document.createElement("div");t.className="toast";t.innerHTML=`<button class="go" ${k!=null?`data-a="jump" data-k="${k}"`:""}>${k!=null?art(D[k].id):""}<span><b>${title}</b>${body}</span></button><button class="x" aria-label="닫기">×</button>`;t.querySelector(".x").onclick=()=>t.remove();toasts.replaceChildren(t);setTimeout(()=>t.remove(),9000)}
+function push(title,body,k){S.log.push(`${title}<br>${body}`);toast(title,body,k)}
+// 세 가지 알림. 시안에서는 같은 던전의 같은 소식을 한 번만 보낸다.
+function alerts(){if(S.rest)return;const once=k=>!S.sent.has(k)&&S.sent.add(k);
+ const combo=[...new Set(D.map(d=>d.id))].map(best).filter(d=>d&&!S.join[d.k].length&&once("c"+d.k)).sort((a,b)=>b.rec-a.rec);
+ if(combo.length)push("✨ 지금 갈 수 있는 곳이 생겼어요",combo.map(d=>d.full).join(", "),combo[0].k);
+ for(const d of D){const{miss}=seat(d),c=charFor(S.me,d,bar(d));
+  if(!miss.length){if(inMe(d)&&once("f"+d.k))push(`🎉 ${d.full}, ${d.size}명 모였어요`,"게임에서 파티를 만들어 주세요",d.k)}
+  else if(miss.length==1&&!inMe(d)&&c&&(miss[0]=="무"||miss[0]==role(c.job))&&once("o"+d.k))push(`🔥 ${d.full}, ${miss[0]=="무"?"":RN[miss[0]]+" "}1명만 더 있으면 돼요`,`${who(c)}로 갈 수 있어요`,d.k)}
+ render()}
+const copy=(t,msg)=>navigator.clipboard?.writeText(t).then(()=>toast(msg,esc(t)),()=>toast("복사하지 못했어요",esc(t)));
+function jump(k){const e=document.getElementById("p"+k);if(!e)return;e.scrollIntoView({block:"start",behavior:"smooth"});e.classList.add("flash")}
+let R;
+function sheet(){const d=D[R.k],can=S.online.map(p=>charFor(p,d,R.floor)).filter(Boolean),n=r=>can.filter(c=>role(c.job)==r).length;
+ dlg.innerHTML=`<div class="pickhead">${art(d.id)}<h2>어디로 모집할까요?</h2></div><div class="pick">${TYPES.map(([t,fn])=>`<span>${t}</span><div>${D.filter(fn).map(x=>`<button class="chip" data-a="pick" data-k="${x.k}" aria-pressed="${x.k==R.k}" ${charFor(S.me,x,x.min)?"":`disabled title="${reason(x)}"`}>${x.id=="abyss"?x.tier:x.full}</button>`).join("")}</div>`).join("")}</div>
+ <label for="rng">전투력 하한</label><br><output id="val">${nf(R.floor)}</output><input id="rng" type="range" min="${d.min}" max="${d.over}" step="500" value="${R.floor}"><div class="marks"><span>최소 ${nf(d.min)}</span><button class="link" data-a="rec">권장 ${nf(d.rec)}</button><span>압도 ${nf(d.over)}</span></div>
+ <div class="can" id="can"></div><p class="muted">${d.res?`마도 저항 ${nf(d.res)} 이상은 자동으로 확인합니다.`:"마도 저항 조건이 없는 곳입니다."}</p>
+ <div class="acts"><button class="btn plain" data-a="close">닫기</button><button class="btn fire" data-a="start">${d.full} 모집</button></div>`;
+ const live=()=>{R.floor=+rng.value;const c=S.online.map(p=>charFor(p,d,R.floor)).filter(Boolean),n=r=>c.filter(x=>role(x.job)==r).length;val.textContent=nf(R.floor);document.getElementById("can").innerHTML=`<b>접속자 ${S.online.length}명 중 ${c.length}명이 갈 수 있어요</b><br>탱커 ${n("탱")}, 힐러 ${n("힐")}, 딜러 ${n("딜")}${c.length?`<br><span class="muted">${c.map(nm).join(", ")}</span>`:""}`};rng.oninput=live;live()}
+function meSheet(){dlg.innerHTML=`<h2>내 캐릭터</h2><p class="muted" style="margin:4px 0 10px">접속할 때마다 저절로 기억합니다. 이름만 적어 주세요.</p>${S.P[S.me].map((c,i)=>`<label class="char"><span>${job(c)}${i?"":", 접속 중"}, 전투력 ${nf(c.cp)}, 마도 저항 ${nf(c.res)}</span><input data-n="${i}" value="${esc(c.name)}" placeholder="캐릭터 이름" maxlength="12"></label>`).join("")}<label class="toggle"><input type="checkbox" id="rest" ${S.rest?"checked":""}><span>오늘은 쉬기<br><span class="muted">알림을 받지 않습니다</span></span></label><div class="acts"><button class="btn plain" data-a="close">닫기</button><button class="btn fire" data-a="save">저장</button></div>`}
+document.addEventListener("click",e=>{if(e.target==dlg)return dlg.close();const b=e.target.closest("button[data-a]");if(!b)return;const{a}=b.dataset,k=+b.dataset.k,d=D[k];
+ if(a=="join"){const J=S.join[k];if(inMe(d))S.join[k]=J.filter(j=>j.p!=S.me);else{const c=charFor(S.me,d,entry(d));J.push({p:S.me,c});S.focus=k}render();alerts()}
+ if(a=="made"){S.join[k]=[];delete S.recruit[k];["o","f"].forEach(x=>S.sent.delete(x+k));render();toast("명단을 정리했어요",d.full)}
+ if(a=="stop"){delete S.recruit[k];render()}
+ if(a=="names")copy(S.join[k].filter(j=>j.p!=S.me).map(j=>j.c.name).join(", "),"이름을 복사했어요");
+ if(a=="call")copy(`${d.full} ${lack(seat(d).miss)} 구해요. 접속하면 바로 갈 수 있어요!`,"부르는 문구를 복사했어요");
+ if(a=="jump"){b.closest(".toast").remove();jump(k)}
+ if(a=="recruit"){const x=visible().find(x=>charFor(S.me,x,x.min))||D.find(x=>charFor(S.me,x,x.min));R={k:x.k,floor:x.rec};sheet();dlg.showModal()}
+ if(a=="pick"){R={k,floor:d.rec};sheet()}
+ if(a=="rec"){rng.value=D[R.k].rec;rng.oninput()}
+ if(a=="start"){const x=D[R.k],c=charFor(S.me,x,x.min);S.recruit[x.k]={by:c,floor:R.floor};if(!inMe(x))S.join[x.k].push({p:S.me,c});S.focus=x.k;dlg.close();render();alerts();jump(x.k)}
+ if(a=="me"){meSheet();dlg.showModal()}
+ if(a=="save"){dlg.querySelectorAll("[data-n]").forEach(i=>S.P[S.me][i.dataset.n].name=i.value.trim());S.rest=rest.checked;dlg.close();render()}
+ if(a=="close")dlg.close();
+ if(a=="reset")reset();
+ if(a=="login"){S.online.push(7);render();alerts()}
+ if(a=="bot"){const x=D[S.focus],m=seat(x).miss;let hit;for(const p of S.online){if(p==S.me||S.join[x.k].some(j=>j.p==p))continue;const c=S.P[p].find(c=>ok(c,x,bar(x))&&(m.includes(role(c.job))||m.includes("무")));if(c){hit={p,c};break}}
+  if(hit){S.join[x.k].push(hit);render();alerts()}else toast(m.length?"더 누를 길드원이 없어요":"이미 다 모였어요",m.length?`${x.full}: 조건에 맞는 접속자가 없습니다`:x.full)}
+});
+document.addEventListener("change",e=>{if(e.target.dataset.a=="focus")S.focus=+e.target.value});
+const app=document.getElementById("app"),sim=document.getElementById("sim"),dlg=document.getElementById("dlg"),toasts=document.getElementById("toasts");
+reset();
+</script>
+</body>
+</html>
