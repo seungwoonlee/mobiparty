@@ -1,14 +1,28 @@
+import { CATALOG } from "./catalog";
+import { weekStart, type Char, type Tier } from "./rules";
+
 export type Info = { realm?: string; job?: string; level?: number; cp?: number };
-export type Member = { id: number; name: string; state: "pending" | "active" | "removed"; admin: boolean; rest: boolean; code: string; createdAt: number; removedAt: number | null };
+export type Member = { id: number; name: string; state: "pending" | "active" | "removed"; admin: boolean; /** 이 시각까지 쉰다 */ rest: number; code: string; createdAt: number; removedAt: number | null };
 export type Device = { id: number; member: number; kind: "connector" | "web"; label: string; seenAt: number };
+export type InfoUpdate = Pick<Char, "realm" | "job" | "level" | "cp" | "resist" | "raidLeft" | "abyssLeft"> & { cleared: string[]; busy: boolean };
+/** char가 null이면 게임 꺼짐. until은 끊긴 뒤 접속한 것으로 봐 주는 시각 */
+export type Presence = { member: number; char: number | null; busy: boolean; until: number | null };
 export type Session = Member & { device: number; parent: number | null; kind: Device["kind"] };
 type TicketKind = "link" | "pass";
 export type MemberRow = Pick<Member, "id" | "name" | "state" | "admin" | "createdAt"> & { code?: string; info?: Info; existing?: boolean; devices: number };
 
 const DAY = 86_400_000, IDLE = 90 * DAY;
+const char = (r: Row): Char => ({
+  id: r.id as number, member: r.member as number, name: r.name as string, realm: r.realm as string, job: r.job as string, level: r.level as number, cp: r.cp as number, resist: r.resist as number,
+  raidLeft: r.raid_left as number | null, abyssLeft: r.abyss_left as number | null, done: JSON.parse(r.done as string), seenAt: r.seen_at as number,
+});
+const tier = (r: Row): Tier => ({
+  id: r.id as string, dungeon: r.dungeon as string, name: r.name as string, tier: r.tier as string, size: r.size as 4 | 8, kind: r.kind as Tier["kind"],
+  min: r.min as number, rec: r.rec as number, over: r.over as number, resist: r.resist as number, order: r.ord as number,
+});
 type Row = Record<string, SqlStorageValue>;
 const member = (r: Row): Member => ({
-  id: r.id as number, name: r.name as string, state: r.state as Member["state"], admin: !!r.admin, rest: !!r.rest,
+  id: r.id as number, name: r.name as string, state: r.state as Member["state"], admin: !!r.admin, rest: r.rest as number,
   code: r.code as string, createdAt: r.created_at as number, removedAt: r.removed_at as number | null,
 });
 
@@ -27,7 +41,20 @@ export class Store {
         kind TEXT NOT NULL, key TEXT NOT NULL, member INTEGER NOT NULL, device INTEGER NOT NULL,
         expires INTEGER NOT NULL, tries INTEGER NOT NULL DEFAULT 0, PRIMARY KEY (kind, key));
       CREATE TABLE IF NOT EXISTS attempt (kind TEXT NOT NULL, ip TEXT NOT NULL, at INTEGER NOT NULL);
+      CREATE TABLE IF NOT EXISTS char (
+        id INTEGER PRIMARY KEY AUTOINCREMENT, member INTEGER NOT NULL, realm TEXT NOT NULL, job TEXT NOT NULL, name TEXT NOT NULL DEFAULT '',
+        level INTEGER NOT NULL, cp INTEGER NOT NULL, resist INTEGER NOT NULL, raid_left INTEGER, abyss_left INTEGER,
+        done TEXT NOT NULL DEFAULT '[]', seen_at INTEGER NOT NULL, UNIQUE (member, realm, job));
+      CREATE TABLE IF NOT EXISTS presence (member INTEGER PRIMARY KEY, char INTEGER, busy INTEGER NOT NULL, until INTEGER);
+      CREATE TABLE IF NOT EXISTS intent (member INTEGER NOT NULL, tier TEXT NOT NULL, char INTEGER NOT NULL, at INTEGER NOT NULL, PRIMARY KEY (member, tier));
+      CREATE TABLE IF NOT EXISTS recruit (tier TEXT PRIMARY KEY, member INTEGER NOT NULL, floor INTEGER NOT NULL);
     `);
+    // 처음 한 번만 채운다. 길드장이 지운 난이도가 되살아나지 않게 표가 없을 때만
+    if (!this.count("sqlite_master WHERE name = 'tier'")) {
+      this.all(`CREATE TABLE tier (id TEXT PRIMARY KEY, dungeon TEXT NOT NULL, name TEXT NOT NULL, tier TEXT NOT NULL, size INTEGER NOT NULL, kind TEXT NOT NULL,
+        min INTEGER NOT NULL, rec INTEGER NOT NULL, over INTEGER NOT NULL, resist INTEGER NOT NULL, ord INTEGER NOT NULL)`);
+      for (const t of CATALOG) this.putTier(t);
+    }
   }
   private all = (q: string, ...v: SqlStorageValue[]): Row[] => this.ctx.sql.exec(q, ...v).toArray();
   private one = (q: string, ...v: SqlStorageValue[]): Row | undefined => this.all(q, ...v)[0];
@@ -103,7 +130,7 @@ export class Store {
   private lastAdmin = (id: number) => this.count("member WHERE id = ? AND admin = 1 AND state = 'active'", id) > 0 && this.count("member WHERE admin = 1 AND state = 'active'") === 1;
   /** 회원에게 딸린 기록. 새 표를 만들면 여기에 더한다 */
   private wipe(id: number) {
-    for (const t of ["device", "ticket"]) this.all(`DELETE FROM ${t} WHERE member = ?`, id);
+    for (const t of ["device", "ticket", "char", "presence", "intent", "recruit"]) this.all(`DELETE FROM ${t} WHERE member = ?`, id);
   }
   /** 내보내기: 바로 못 들어오게 하고 이름만 30일 남긴다 */
   remove(id: number, now: number): "ok" | "missing" | "last" {
@@ -121,6 +148,55 @@ export class Store {
     this.ctx.transactionSync(() => { this.wipe(id); this.all("DELETE FROM member WHERE id = ?", id); });
     return true;
   }
+  // ---- 접속과 캐릭터
+
+  active = (): Member[] => this.all("SELECT * FROM member WHERE state = 'active' ORDER BY id").map(member);
+  setRest = (id: number, until: number) => this.all("UPDATE member SET rest = ? WHERE id = ?", until, id);
+  /** 기기를 마지막으로 쓴 시각. 한 시간에 한 번만 적는다 */
+  touch = (device: number, now: number) => this.all("UPDATE device SET seen_at = ? WHERE id = ? AND seen_at < ?", now, device, now - 3_600_000);
+
+  chars = (memberId?: number): Char[] => (memberId === undefined ? this.all("SELECT * FROM char ORDER BY id") : this.all("SELECT * FROM char WHERE member = ? ORDER BY id", memberId)).map(char);
+  /** 회원 안에서 서버와 직업으로 캐릭터를 구분한다. 이름은 건드리지 않는다 */
+  saveChar(memberId: number, i: InfoUpdate, now: number): number {
+    const r = this.one("SELECT * FROM char WHERE member = ? AND realm = ? AND job = ?", memberId, i.realm, i.job), old = r && char(r);
+    const week = old && old.seenAt >= weekStart(now) ? old : undefined; // 지난주 기록은 잇지 않는다
+    const done = [...new Set([...(week?.done ?? []), ...i.cleared])];
+    return this.one(`INSERT INTO char (member, realm, job, level, cp, resist, raid_left, abyss_left, done, seen_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+      ON CONFLICT (member, realm, job) DO UPDATE SET level = excluded.level, cp = excluded.cp, resist = excluded.resist, raid_left = excluded.raid_left,
+        abyss_left = excluded.abyss_left, done = excluded.done, seen_at = excluded.seen_at RETURNING id`,
+      memberId, i.realm, i.job, i.level, i.cp, i.resist, i.raidLeft ?? week?.raidLeft ?? null, i.abyssLeft ?? week?.abyssLeft ?? null, JSON.stringify(done), now)!.id as number;
+  }
+  renameChar = (id: number, name: string) => this.all("UPDATE char SET name = ? WHERE id = ?", name, id);
+  forgetChar = (id: number) => this.all("DELETE FROM char WHERE id = ?", id);
+  setDone(c: Char, dungeon: string, on: boolean, now: number) {
+    const week = c.seenAt >= weekStart(now), done = new Set(week ? c.done : []);
+    if (on) done.add(dungeon); else done.delete(dungeon);
+    this.all("UPDATE char SET done = ?, raid_left = ?, abyss_left = ?, seen_at = ? WHERE id = ?", JSON.stringify([...done]), week ? c.raidLeft : null, week ? c.abyssLeft : null, now, c.id);
+  }
+
+  presences = (): Presence[] => this.all("SELECT * FROM presence ORDER BY member").map((r) => ({ member: r.member as number, char: r.char as number | null, busy: !!r.busy, until: r.until as number | null }));
+  presence = (memberId: number): Presence | undefined => this.presences().find((p) => p.member === memberId);
+  setPresence = (memberId: number, charId: number | null, busy: boolean) =>
+    this.all("INSERT INTO presence (member, char, busy, until) VALUES (?1, ?2, ?3, NULL) ON CONFLICT (member) DO UPDATE SET char = ?2, busy = ?3, until = NULL", memberId, charId, +busy);
+  startGrace = (memberId: number, until: number) => this.all("UPDATE presence SET until = ? WHERE member = ? AND until IS NULL", until, memberId);
+  /** 접속이 끝나면 "갈래요"와 모집도 끝난다 */
+  goOffline(memberId: number) { for (const t of ["presence", "intent", "recruit"]) this.all(`DELETE FROM ${t} WHERE member = ?`, memberId); }
+
+  // ---- 던전, "갈래요", 모집
+
+  tiers = (): Tier[] => this.all("SELECT * FROM tier ORDER BY size, kind DESC, dungeon, ord").map(tier);
+  putTier = (t: Tier) => this.all("INSERT OR REPLACE INTO tier VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)", t.id, t.dungeon, t.name, t.tier, t.size, t.kind, t.min, t.rec, t.over, t.resist, t.order);
+
+  intents = () => this.all("SELECT * FROM intent ORDER BY at, rowid").map((r) => ({ member: r.member as number, tier: r.tier as string, char: r.char as number, at: r.at as number }));
+  addIntent = (memberId: number, tierId: string, charId: number, now: number) => this.all("INSERT OR IGNORE INTO intent (member, tier, char, at) VALUES (?, ?, ?, ?)", memberId, tierId, charId, now);
+  changeIntent = (memberId: number, tierId: string, charId: number) => this.all("UPDATE intent SET char = ? WHERE member = ? AND tier = ?", charId, memberId, tierId);
+  dropIntent = (memberId: number, tierId: string) => this.all("DELETE FROM intent WHERE member = ? AND tier = ?", memberId, tierId);
+  clearIntents = (tierId: string) => this.all("DELETE FROM intent WHERE tier = ?", tierId);
+
+  recruits = () => new Map(this.all("SELECT * FROM recruit").map((r) => [r.tier as string, { member: r.member as number, floor: r.floor as number }]));
+  setRecruit = (tierId: string, memberId: number, floor: number) => this.all("INSERT OR REPLACE INTO recruit (tier, member, floor) VALUES (?, ?, ?)", tierId, memberId, floor);
+  dropRecruit = (tierId: string) => this.all("DELETE FROM recruit WHERE tier = ?", tierId);
+
   /** 하루 한 번 오래된 것을 지운다 */
   sweep(now: number) {
     this.ctx.transactionSync(() => {

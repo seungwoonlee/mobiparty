@@ -1,5 +1,5 @@
 import { env, exports } from "cloudflare:workers";
-import { runInDurableObject } from "cloudflare:test";
+import { runDurableObjectAlarm, runInDurableObject } from "cloudflare:test";
 
 export const ORIGIN = "https://mobiparty.test";
 type Opt = { token?: string; cookie?: string; origin?: string; ip?: string; method?: string };
@@ -77,3 +77,28 @@ export async function socket(o: { ticket?: string; cookie?: string; origin?: str
   ws?.accept();
   return { status: r.status, ws, got, closed };
 }
+
+export const INFO = { type: "info", realm: "알리사", job: "전사", level: 100, cp: 200_000, resist: 9_000, raidLeft: 4, abyssLeft: 3, cleared: [] as string[], busy: false };
+const settle = () => new Promise((r) => setTimeout(r, 15));
+
+/** 커넥터로 접속한다. info를 주면 게임도 켠다 */
+export async function connector(token: string, info?: Partial<typeof INFO>) {
+  const s = await socket({ ticket: await ticket(token) });
+  const send = async (m: unknown) => { s.ws!.send(typeof m === "string" ? m : JSON.stringify(m)); await settle(); };
+  if (info) await send({ ...INFO, ...info });
+  return { ...s, send, info: (i: Partial<typeof INFO> = {}) => send({ ...INFO, ...info, ...i }), close: async () => { s.ws!.close(1000); await settle(); },
+    last: (type: string) => s.got.filter((m) => m.type === type).at(-1), all: (type: string) => s.got.filter((m) => m.type === type) };
+}
+
+/** 모집 화면을 연다. state()는 가장 최근 상태 */
+export async function board(token: string) {
+  const { cookie } = await cookieFrom("/api/open", { ticket: await ticket(token) });
+  const s = await socket({ cookie });
+  await settle();
+  const state = () => s.got.filter((m) => m.type === "state").at(-1);
+  return { ...s, cookie: cookie!, state, list: (tier: string) => state().lists.find((l: any) => l.tier === tier),
+    names: (tier: string) => state().lists.find((l: any) => l.tier === tier).joined.map((j: any) => j.name),
+    /** 보내고, 거절됐으면 그 이유를 돌려준다 */
+    send: async (m: unknown) => { const n = s.got.length; s.ws!.send(typeof m === "string" ? m : JSON.stringify(m)); await settle(); return s.got.slice(n).find((x) => x.type === "error")?.message as string | undefined; } };
+}
+export const tick = () => runDurableObjectAlarm(env.GUILD.get(env.GUILD.idFromName("guild")));

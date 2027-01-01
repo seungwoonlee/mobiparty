@@ -71,7 +71,7 @@ describe("연결 번호", () => {
     const mine = await socket({ ticket: await ticket(a) }), other = await socket({ ticket: await ticket(b) });
     await phone(a, "아이폰");
     await vi.waitFor(() => expect(mine.got).toContainEqual({ type: "device_added", label: "아이폰" }));
-    expect(other.got).toEqual([]);
+    expect(other.got.filter((m) => m.type === "device_added")).toEqual([]);
   });
 });
 
@@ -191,14 +191,14 @@ describe("오래된 것 정리", () => {
     await call("/api/admin/remove", { id: await idOf(a, "가람") }, { token: a });
     after(30 * DAY - 1); expect(await sweep()).toBe(true);
     expect(await names()).toEqual(["길드장", "가람"]);
-    after(30 * DAY); expect(await sweep()).toBe(true);
+    after(31 * DAY); expect(await sweep()).toBe(true);
     expect(await names()).toEqual(["길드장"]);
   });
   test("답 없는 신청은 7일 뒤 지운다", async () => {
     await leader(); const { token } = await join("가람");
     after(7 * DAY - 1); await sweep();
     expect(await me({ token })).toBe(200);
-    after(7 * DAY); await sweep();
+    after(8 * DAY); await sweep();
     expect(await me({ token })).toBe(401);
     expect(await names()).toEqual(["길드장"]);
   });

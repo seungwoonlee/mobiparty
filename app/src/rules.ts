@@ -13,11 +13,16 @@ const MONDAY = Date.parse("1970-01-05T06:00:00+09:00");
 /** 가장 최근 월요일 06:00 (한국 시각) */
 export const weekStart = (now: number): number => now - ((((now - MONDAY) % WEEK) + WEEK) % WEEK);
 
+/** 가장 가까운 다음 06:00 (한국 시각) */
+export const nextSix = (now: number): number => { const day = 86_400_000; return now + day - ((((now - MONDAY) % day) + day) % day); };
+
+/** 이번 주에 더 갈 수 있는가. 지난주에 본 횟수와 끝낸 기록은 초기화된 것으로 본다 */
+export function weekOk(c: Char, t: Tier, now: number): boolean {
+  return c.seenAt < weekStart(now) || ((t.kind === "raid" ? c.raidLeft : c.abyssLeft) !== 0 && !c.done.includes(t.dungeon));
+}
+
 export function canEnter(c: Char, t: Tier, floor: number, now: number): boolean {
-  if (c.cp < Math.max(floor, t.min) || c.resist < t.resist) return false;
-  if (c.seenAt < weekStart(now)) return true; // 지난주에 본 횟수와 끝낸 기록은 초기화됐다
-  const left = t.kind === "raid" ? c.raidLeft : c.abyssLeft;
-  return left !== 0 && !c.done.includes(t.dungeon);
+  return c.cp >= Math.max(floor, t.min) && c.resist >= t.resist && weekOk(c, t, now);
 }
 
 /** 현재 캐릭터 먼저, 다음은 전투력 높은 순 */

@@ -1,6 +1,8 @@
 import { DurableObject } from "cloudflare:workers";
 import { credential, hash, newToken, same, setCookie } from "./auth";
+import { Live } from "./live";
 import { Store, type Info, type Session } from "./store";
+import { clean } from "./text";
 
 const MINUTE = 60_000, HOUR = 60 * MINUTE, DAY = 24 * HOUR, KICKED = 4003, MAX_BODY = 8_192;
 
@@ -26,11 +28,6 @@ const withCookie = (token: string) => { const r = json({}); r.headers.set("set-c
 /** 쿠키로 들어오는 요청과 쿠키를 새로 주는 요청은 우리 화면에서 온 것만 받는다 */
 const sameOrigin = (req: Request) => { if (req.headers.get("origin") !== new URL(req.url).origin) throw new Refuse(403, "허용되지 않은 요청입니다."); };
 
-/** 앞뒤와 겹친 공백을 정리하고, 눈에 같은 글자는 같은 값으로 만든다 */
-const clean = (v: unknown, max: number): string => {
-  const s = typeof v === "string" ? v.normalize("NFC").replace(/[\s\p{C}]+/gu, " ").trim() : "";
-  return [...s].length <= max ? s : "";
-};
 const num = (v: unknown) => (typeof v === "number" && Number.isFinite(v) && v >= 0 ? Math.round(v) : undefined);
 const info = (v: unknown): Info => {
   const o = (v && typeof v === "object" ? v : {}) as Body;
@@ -41,20 +38,42 @@ const ipOf = (req: Request) => { const ip = req.headers.get("cf-connecting-ip") 
 
 export class Guild extends DurableObject<Cloudflare.Env> {
   private store: Store;
+  private live: Live;
+  private sweepAt = 0;
   constructor(ctx: DurableObjectState, env: Cloudflare.Env) {
     super(ctx, env);
     this.store = new Store(ctx.storage);
-    ctx.blockConcurrencyWhile(async () => { if ((await ctx.storage.getAlarm()) === null) await ctx.storage.setAlarm(Date.now() + DAY); });
+    this.live = new Live(ctx, this.store);
+    ctx.blockConcurrencyWhile(async () => {
+      this.sweepAt = (await ctx.storage.get<number>("sweepAt")) ?? 0;
+      if (!this.sweepAt) await ctx.storage.put("sweepAt", (this.sweepAt = Date.now() + DAY));
+      await this.schedule();
+    });
   }
 
   async alarm() {
-    this.store.sweep(Date.now());
-    await this.ctx.storage.setAlarm(Date.now() + DAY);
+    const now = Date.now();
+    if (now >= this.sweepAt) {
+      this.store.sweep(now);
+      await this.ctx.storage.put("sweepAt", (this.sweepAt = now + DAY));
+    }
+    this.live.update(now);
+    await this.schedule();
   }
+  /** 예약은 하나뿐이라 가장 이른 일에 맞춘다 */
+  private async schedule() {
+    const now = Date.now(), next = Math.max(now, Math.min(this.sweepAt, this.live.nextCheck(now)));
+    if ((await this.ctx.storage.getAlarm()) !== next) await this.ctx.storage.setAlarm(next);
+  }
+
+  async webSocketMessage(ws: WebSocket, raw: string | ArrayBuffer) { this.live.message(ws, raw); await this.schedule(); }
+  async webSocketClose(ws: WebSocket) { this.live.closed(ws); await this.schedule(); }
+  async webSocketError(ws: WebSocket) { this.live.closed(ws); await this.schedule(); }
 
   async fetch(req: Request): Promise<Response> {
     try {
       const r = await this.route(req, new URL(req.url));
+      if (req.method !== "GET" || r instanceof Response) { this.live.update(Date.now()); await this.schedule(); }
       return r instanceof Response ? r : json(r);
     } catch (e) {
       if (e instanceof Refuse) return json({ error: e.message }, e.status);
@@ -202,17 +221,16 @@ export class Guild extends DurableObject<Cloudflare.Env> {
   private async openSocket(req: Request, url: URL): Promise<Response> {
     if (req.headers.get("upgrade") !== "websocket") throw new Refuse(426, "WebSocket으로 연결해 주세요.");
     const given = url.searchParams.get("ticket");
-    let who: { member: number; device: number } | undefined;
+    let who: { member: number; device: number } | undefined, kind: "connector" | "web" = "connector";
     if (given) {
       who = this.store.useTicket("pass", await hash(given), Date.now());
       if (!who) throw new Refuse(401, "다시 연결해 주세요.");
     } else {
       const me = await this.active(req);
       who = { member: me.id, device: me.device };
+      kind = me.kind;
     }
-    const [client, server] = Object.values(new WebSocketPair()) as [WebSocket, WebSocket];
-    this.ctx.acceptWebSocket(server, [`m:${who.member}`, `d:${who.device}`]);
-    return new Response(null, { status: 101, webSocket: client });
+    return this.live.open(who.member, who.device, kind);
   }
 
   private async join(req: Request) {
