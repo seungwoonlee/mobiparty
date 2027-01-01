@@ -158,7 +158,8 @@ document.addEventListener("click", (e) => {
 
 async function start() {
   say("");
-  const hash = location.hash.slice(1);
+  // 커넥터의 "기기 연결"은 입장권 뒤에 ~phone을 붙인다
+  const [hash = "", go] = location.hash.slice(1).split("~");
   try {
     if (location.pathname === "/open" && hash) { history.replaceState(null, "", "/"); await api("/api/open", { ticket: hash }); }
     else if (hash && location.pathname !== "/link") { jumpTo = decodeURIComponent(hash); history.replaceState(null, "", "/"); }
@@ -173,6 +174,7 @@ async function start() {
     return;
   }
   connect();
+  if (go === "phone") acts.addphone!("", document.createElement("button"));
 }
 addEventListener("hashchange", () => { if (location.hash.length > 1) { jumpTo = decodeURIComponent(location.hash.slice(1)); history.replaceState(null, "", "/"); draw(); } });
 navigator.serviceWorker?.addEventListener("message", (e) => { if (e.data?.jump) { jumpTo = e.data.jump; draw(); } });

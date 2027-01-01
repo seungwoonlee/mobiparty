@@ -1,3 +1,4 @@
+import { exports } from "cloudflare:workers";
 import { reset } from "cloudflare:test";
 import { afterEach, describe, expect, test, vi } from "vitest";
 import { approve, call, join, leader, members, ORIGIN, sql } from "./helpers";
@@ -148,4 +149,22 @@ describe("쿠키 인증", () => {
 test("없는 주소와 틀린 방식", async () => {
   expect((await call("/api/nothing")).status).toBe(404);
   expect((await call("/api/join")).status).toBe(404);
+});
+
+describe("커넥터 출처", () => {
+  const raw = (path: string, origin: string, method = "GET", headers: Record<string, string> = {}) => exports.default.fetch(ORIGIN + path, { method, headers: { origin, ...headers } });
+  test("커넥터 창에서 온 요청은 받고 미리 묻는 요청에 답한다", async () => {
+    const a = await leader(), T = "http://tauri.localhost";
+    const pre = await raw("/api/me", T, "OPTIONS", { "access-control-request-headers": "authorization" });
+    expect([pre.status, pre.headers.get("access-control-allow-origin"), pre.headers.get("access-control-allow-headers")]).toEqual([204, T, "authorization, content-type"]);
+    const r = await raw("/api/me", T, "GET", { authorization: `Bearer ${a}` });
+    expect([r.status, r.headers.get("access-control-allow-origin"), r.headers.get("access-control-allow-credentials")]).toEqual([200, T, null]);
+  });
+  test("다른 사이트에서 온 요청은 인증이 있어도 거절한다", async () => {
+    const a = await leader();
+    for (const o of ["https://evil.test", "https://tauri.localhost", "http://tauri.localhost.evil.test", "null"]) {
+      const r = await raw("/api/me", o, "GET", { authorization: `Bearer ${a}` });
+      expect([o, r.status, r.headers.get("access-control-allow-origin")]).toEqual([o, 403, null]);
+    }
+  });
 });

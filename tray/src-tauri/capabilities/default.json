@@ -1,16 +1,24 @@
 {
   "$schema": "../gen/schemas/desktop-schema.json",
   "identifier": "default",
-  "description": "Capability for the main window",
-  "windows": [
-    "main"
-  ],
+  "description": "커넥터 창만 쓰는 권한. 모집 화면 창(board)은 서버가 주는 웹 화면이라 아무 권한도 주지 않는다",
+  "windows": ["main"],
   "permissions": [
     "core:default",
     "notification:default",
     "core:window:allow-show",
     "core:window:allow-hide",
+    "core:window:allow-set-focus",
+    "core:window:allow-set-size",
     "core:tray:allow-set-tooltip",
-    "core:tray:allow-get-by-id"
+    "core:tray:allow-get-by-id",
+    "allow-config",
+    "allow-token-get",
+    "allow-token-set",
+    "allow-token-clear",
+    "allow-run-cli",
+    "allow-pick-cli",
+    "allow-open-board",
+    "allow-show-rest"
   ]
 }

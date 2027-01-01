@@ -58,8 +58,9 @@ export function account(c: Ctx) {
   async function devices() {
     clearInterval(clock);
     const [{ devices }, push] = await Promise.all([c.api<{ devices: { id: number; kind: string; label: string; seenAt: number; current: boolean }[] }>("/api/devices"), c.api<{ on: boolean }>("/api/push")]);
+    const pc = devices.some((d) => d.current && d.kind === "connector"); // 커넥터가 연 창. 알림은 커넥터가 띄운다
     c.openSheet(`<h2>내 기기와 알림</h2>${devices.map((d) => `<div class="row"><span>${d.kind === "connector" ? "🖥️" : "📱"} ${esc(d.label)}${d.current ? " <b>(이 기기)</b>" : ""}<br><span class="muted">${ago(d.seenAt)} 사용</span></span>${d.current ? "" : `<button class="btn plain" data-a="revoke" data-k="${d.id}" data-t="${esc(d.label)}">끊기</button>`}</div>`).join("")}
-<div class="row"><span>🔔 이 기기의 알림<br><span class="muted">${push.on ? "켜져 있어요" : canPush ? "꺼져 있어요" : ios && !alone ? "홈 화면에 추가한 아이콘으로 열면 켤 수 있어요" : "이 브라우저는 알림을 받을 수 없어요"}</span></span>${push.on ? '<button class="btn plain" data-a="pushtest">시험</button><button class="btn plain" data-a="pushoff">끄기</button>' : canPush ? '<button class="btn" data-a="pushon">켜기</button>' : ""}</div>
+<div class="row"><span>🔔 이 기기의 알림<br><span class="muted">${pc ? "연결한 휴대폰이 없으면 이 PC에 커넥터가 알려 드려요" : push.on ? "켜져 있어요" : canPush ? "꺼져 있어요" : ios && !alone ? "홈 화면에 추가한 아이콘으로 열면 켤 수 있어요" : "이 브라우저는 알림을 받을 수 없어요"}</span></span>${pc ? "" : push.on ? '<button class="btn plain" data-a="pushtest">시험</button><button class="btn plain" data-a="pushoff">끄기</button>' : canPush ? '<button class="btn" data-a="pushon">켜기</button>' : ""}</div>
 <div class="acts"><button class="btn fire" data-a="addphone">📱 휴대폰 연결</button></div><div class="chips"><button class="link" data-a="logout">이 기기에서 로그아웃</button><button class="link danger" data-a="leave">길드에서 탈퇴</button></div><div class="acts"><button class="btn plain" data-a="close">닫기</button></div>`);
   }
   async function addPhone() {

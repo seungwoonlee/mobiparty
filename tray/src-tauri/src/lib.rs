@@ -1,81 +1,177 @@
-use std::process::Command;
+mod cli;
+
+use std::{fs, path::PathBuf, time::Duration};
 use tauri::{
-    Manager, WindowEvent,
-    menu::{Menu, MenuItem, PredefinedMenuItem},
+    AppHandle, Emitter, Manager, Url, WebviewUrl, WebviewWindowBuilder, WindowEvent, Wry,
+    menu::{CheckMenuItem, Menu, MenuItem, PredefinedMenuItem},
     tray::TrayIconBuilder,
 };
-use tauri_plugin_opener::OpenerExt;
+use tauri_plugin_dialog::{DialogExt, MessageDialogButtons};
+use tauri_plugin_window_state::StateFlags;
 
-const CLI: &str = r"C:\Nexon\MabinogiMobile\MabinogiMobile_CLI.exe";
-// Fixed for the guild test. Change here when the public domain is ready.
-const SERVER: &str = "http://localhost:8787";
-const INVITE: &str = "";
+// 주소와 초대코드는 빌드할 때 넣는다. 배포판은 빠뜨리면 빌드가 실패한다.
+#[cfg(debug_assertions)]
+const SERVER: &str = match option_env!("MOBIPARTY_SERVER") { Some(s) => s, None => "http://localhost:8788" };
+#[cfg(debug_assertions)]
+const INVITE: &str = match option_env!("MOBIPARTY_INVITE") { Some(s) => s, None => "" };
+#[cfg(not(debug_assertions))]
+const SERVER: &str = env!("MOBIPARTY_SERVER");
+#[cfg(not(debug_assertions))]
+const INVITE: &str = env!("MOBIPARTY_INVITE");
+
+struct Rest(CheckMenuItem<Wry>);
+
+fn text(e: impl std::fmt::Display) -> String {
+    e.to_string()
+}
 
 #[tauri::command]
 fn config() -> (String, String) {
     (SERVER.into(), INVITE.into())
 }
 
-/// Runs one CLI command (no body) and returns its stdout JSON text.
-#[tauri::command]
-fn run_cli(cmd: String) -> Result<String, String> {
-    if !cmd.chars().all(|c| c.is_ascii_alphanumeric() || c == '_') {
-        return Err("bad command".into());
+// ---- 인증: Windows 자격 증명 관리자
+
+fn entry() -> Result<keyring::Entry, String> {
+    keyring::Entry::new("MobiParty", SERVER).map_err(text)
+}
+/// 없는 것(None)과 읽지 못한 것(Err)을 나눈다. 섞이면 잠깐의 오류로 다시 가입하게 된다
+#[tauri::command(async)]
+fn token_get() -> Result<Option<String>, String> {
+    match entry()?.get_password() {
+        Ok(t) => Ok(Some(t)),
+        Err(keyring::Error::NoEntry) => Ok(None),
+        Err(e) => Err(text(e)),
     }
-    let mut c = Command::new(CLI);
-    c.arg(&cmd);
-    #[cfg(windows)]
-    {
-        use std::os::windows::process::CommandExt;
-        c.creation_flags(0x0800_0000); // CREATE_NO_WINDOW
-    }
-    let out = c.output().map_err(|e| e.to_string())?;
-    let text = String::from_utf8_lossy(&out.stdout).into_owned();
-    match out.status.code() {
-        Some(0) => Ok(text),
-        code => Err(format!("exit {:?}: {}", code, text.trim())),
+}
+#[tauri::command(async)]
+fn token_set(t: String) -> Result<(), String> {
+    entry()?.set_password(&t).map_err(text)
+}
+#[tauri::command(async)]
+fn token_clear() -> Result<(), String> {
+    match entry()?.delete_credential() {
+        Ok(()) | Err(keyring::Error::NoEntry) => Ok(()),
+        Err(e) => Err(text(e)),
     }
 }
 
-fn show(app: &tauri::AppHandle) {
-    if let Some(w) = app.get_webview_window("main") {
-        let _ = w.show();
-        let _ = w.unminimize();
-        let _ = w.set_focus();
+// ---- 게임 CLI
+
+fn saved_at(app: &AppHandle) -> Result<PathBuf, String> {
+    Ok(app.path().app_config_dir().map_err(text)?.join("cli.txt"))
+}
+#[tauri::command(async)]
+fn run_cli(app: AppHandle, cmd: String) -> Result<String, String> {
+    let saved = saved_at(&app).ok().and_then(|p| fs::read_to_string(p).ok()).map(PathBuf::from);
+    cli::run(&cli::find_cli(saved, &cli::drives()).ok_or("no-cli")?, &cmd)
+}
+#[tauri::command(async)]
+fn pick_cli(app: AppHandle) -> Result<String, String> {
+    let Some(f) = app.dialog().file().add_filter("MabinogiMobile_CLI.exe", &["exe"]).blocking_pick_file() else {
+        return Err("고르지 않았어요.".into());
+    };
+    let p = f.into_path().map_err(text)?;
+    if !cli::is_cli(&p) {
+        return Err("게임 폴더에 있는 MabinogiMobile_CLI.exe를 골라 주세요.".into());
     }
+    let (at, s) = (saved_at(&app)?, p.to_string_lossy().into_owned());
+    fs::create_dir_all(at.parent().expect("file in a folder")).map_err(text)?;
+    fs::write(at, &s).map_err(text)?;
+    Ok(s)
+}
+
+// ---- 창과 트레이
+
+/// 창을 만드는 명령은 async여야 Windows에서 멈추지 않는다
+#[tauri::command(async)]
+fn open_board(app: AppHandle, ticket: String) -> Result<(), String> {
+    if !ticket.chars().all(|c| c.is_ascii_alphanumeric() || "-_~".contains(c)) {
+        return Err("입장권이 이상합니다.".into());
+    }
+    let url: Url = format!("{SERVER}/open#{ticket}").parse().map_err(text)?;
+    let w = match app.get_webview_window("board") {
+        Some(w) => {
+            w.navigate(url).map_err(text)?;
+            w
+        }
+        None => {
+            let home = url.origin();
+            WebviewWindowBuilder::new(&app, "board", WebviewUrl::External(url))
+                .title("MobiParty - 전설 길드")
+                .inner_size(430.0, 860.0)
+                .min_inner_size(300.0, 360.0)
+                .on_navigation(move |u| u.origin() == home)
+                .build()
+                .map_err(text)?
+        }
+    };
+    let _ = w.unminimize();
+    w.show().and_then(|()| w.set_focus()).map_err(text)
+}
+#[tauri::command]
+fn show_rest(rest: tauri::State<Rest>, on: bool) -> Result<(), String> {
+    rest.0.set_checked(on).map_err(text)
 }
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
     tauri::Builder::default()
-        .plugin(tauri_plugin_single_instance::init(|app, _, _| show(app)))
+        .plugin(tauri_plugin_single_instance::init(|app, _, _| {
+            let _ = app.emit_to("main", "menu", "board");
+        }))
         .plugin(tauri_plugin_notification::init())
-        .plugin(tauri_plugin_opener::init())
-        .invoke_handler(tauri::generate_handler![run_cli, config])
+        .plugin(tauri_plugin_dialog::init())
+        .plugin(
+            tauri_plugin_window_state::Builder::default()
+                .with_state_flags(StateFlags::SIZE | StateFlags::POSITION)
+                .with_denylist(&["main"])
+                .build(),
+        )
+        .invoke_handler(tauri::generate_handler![config, token_get, token_set, token_clear, run_cli, pick_cli, open_board, show_rest])
         .setup(|app| {
-            let web = MenuItem::with_id(app, "web", "모집 화면 열기", true, None::<&str>)?;
-            let name = MenuItem::with_id(app, "name", "캐릭터 바꾸기", true, None::<&str>)?;
-            let sep = PredefinedMenuItem::separator(app)?;
-            let quit = MenuItem::with_id(app, "quit", "종료", true, None::<&str>)?;
+            let item = |id, label| MenuItem::with_id(app, id, label, true, None::<&str>);
+            let (board, phone, logout, quit) = (item("board", "모집 화면 열기")?, item("phone", "기기 연결")?, item("logout", "이 PC에서 로그아웃")?, item("quit", "종료")?);
+            let rest = CheckMenuItem::with_id(app, "rest", "오늘은 쉬기", true, false, None::<&str>)?;
+            let line = PredefinedMenuItem::separator(app)?;
             TrayIconBuilder::with_id("main")
                 .icon(app.default_window_icon().unwrap().clone())
                 .tooltip("MobiParty")
-                .menu(&Menu::with_items(app, &[&web, &name, &sep, &quit])?)
+                .menu(&Menu::with_items(app, &[&board, &phone, &rest, &line, &logout, &quit])?)
                 .show_menu_on_left_click(true)
                 .on_menu_event(|app, e| match e.id.as_ref() {
-                    "web" => {
-                        let _ = app.opener().open_url(SERVER, None::<&str>);
-                    }
-                    "name" => show(app),
                     "quit" => app.exit(0),
-                    _ => {}
+                    "logout" => {
+                        let a = app.clone();
+                        app.dialog()
+                            .message("이 PC에서 로그아웃할까요?\n다시 쓰려면 길드장의 승인을 새로 받아야 해요.")
+                            .title("MobiParty")
+                            .buttons(MessageDialogButtons::OkCancelCustom("로그아웃".into(), "취소".into()))
+                            .show(move |ok| {
+                                if ok {
+                                    let _ = a.emit_to("main", "menu", "logout");
+                                }
+                            });
+                    }
+                    id => {
+                        let _ = app.emit_to("main", "menu", id);
+                    }
                 })
                 .build(app)?;
+            app.manage(Rest(rest));
+            // 숨은 창의 타이머는 1분에 한 번까지 느려지므로 박자를 여기서 준다
+            let app = app.handle().clone();
+            std::thread::spawn(move || {
+                loop {
+                    std::thread::sleep(Duration::from_secs(5));
+                    let _ = app.emit_to("main", "tick", ());
+                }
+            });
             Ok(())
         })
         .on_window_event(|w, e| {
-            // close button hides to tray; quit via tray menu
-            if let WindowEvent::CloseRequested { api, .. } = e {
+            // 커넥터 창은 닫아도 트레이에 남는다. 끝내기는 메뉴의 종료
+            if let (WindowEvent::CloseRequested { api, .. }, "main") = (e, w.label()) {
                 let _ = w.hide();
                 api.prevent_close();
             }

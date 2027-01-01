@@ -3,16 +3,12 @@
   <head>
     <meta charset="UTF-8" />
     <link rel="stylesheet" href="/src/styles.css" />
-    <title>MobiParty</title>
+    <title>MobiParty - 전설 길드</title>
     <script type="module" src="/src/main.ts" defer></script>
   </head>
   <body>
-    <form id="form">
-      <label for="name">캐릭터명</label>
-      <input id="name" required maxlength="20" list="history" autocomplete="off" />
-      <datalist id="history"></datalist>
-      <button>연결</button>
-    </form>
-    <p id="status" class="status">트레이 아이콘을 누르면 메뉴가 나옵니다.</p>
+    <header><img src="/src/icon.png" alt="" width="48" height="48" /><div><h1>MobiParty</h1><p>마비노기 모바일 아이라서버 전설 길드</p></div></header>
+    <main id="page"></main>
+    <p id="why" role="alert"></p>
   </body>
 </html>
