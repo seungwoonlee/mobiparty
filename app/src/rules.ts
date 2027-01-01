@@ -34,8 +34,8 @@ export function pickChar(chars: Char[], current: number | null, t: Tier, floor: 
 const slotsOf = (t: Tier): Slot[] => (t.size === 4 ? ["탱", "힐", "딜", "딜"] : ["탱", "힐", "무", "무", "무", "무", "무", "무"]);
 
 /** 누른 순서대로 앉힌다. 자기 역할 자리가 먼저, 없으면 아무나 자리 */
-export function seats(t: Tier, joined: Char[]): { filled: (Char | null)[]; slots: Slot[]; extra: Char[]; missing: Slot[] } {
-  const slots = slotsOf(t), filled: (Char | null)[] = slots.map(() => null), extra: Char[] = [];
+export function seats<T extends { job: string }>(t: Tier, joined: T[]): { filled: (T | null)[]; slots: Slot[]; extra: T[]; missing: Slot[] } {
+  const slots = slotsOf(t), filled: (T | null)[] = slots.map(() => null), extra: T[] = [];
   for (const c of joined) {
     const free = (s: Slot) => slots.findIndex((x, i) => x === s && !filled[i]);
     const own = free(roleOf(c.job)), i = own >= 0 ? own : free("무");

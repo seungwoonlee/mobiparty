@@ -1,6 +1,7 @@
 // 접속, 캐릭터, "갈래요", 모집. 바뀔 때마다 update() 한 곳에서 정리하고 모두에게 알린다.
 import { combos, decide, wake, type Alert, type Guest, type World } from "./alerts";
 import { canEnter, nextSix, pickChar, possible, roleOf, seats, weekOk, type Char, type Role, type Tier } from "./rules";
+import type { State } from "./state";
 import type { InfoUpdate, Store } from "./store";
 import { clean } from "./text";
 
@@ -12,17 +13,6 @@ class No extends Error {}
 /** 연결마다 붙여 두는 값. 서버가 쉬었다 깨어나도 남는다 */
 type Tie = { member: number; device: number; kind: "connector" | "web"; at: number; char: number | null; busy: boolean };
 type Msg = Record<string, unknown>;
-
-export type State = {
-  type: "state";
-  me: { member: number; name: string; admin: boolean; rest: boolean; status: "online" | "grace" | "game_off" | "offline"; current: number | null; chars: Char[]; picks: string[] };
-  online: { member: number; name: string; job: string; cp: number; off: boolean }[];
-  tiers: Tier[];
-  lists: {
-    tier: string; joined: { member: number; name: string; job: string }[]; recruit: { member: number; by: string; floor: number } | null;
-    possible: boolean; mine: boolean; fit: number; fits: [Role, number][]; call: { name: string; job: string }[];
-  }[];
-};
 
 const int = (v: unknown, min: number, max: number): v is number => Number.isInteger(v) && (v as number) >= min && (v as number) <= max;
 const left = (v: unknown): v is number | null => v === null || int(v, 0, 99);

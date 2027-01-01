@@ -1,0 +1,80 @@
+:root{--night:#0d0d0f;--deep:#000;--surface:#1a1a1d;--surface2:#26262a;--line:#45454c;--text:#f3f0ea;--muted:#adadb5;--ember:#ffb45a;--탱:#8db8ff;--힐:#86ddb0;--딜:#ff9a8f;--display:"Gowun Batang",serif;--body:"IBM Plex Sans KR",system-ui,sans-serif;color-scheme:dark}
+*{box-sizing:border-box}[hidden]{display:none!important}
+body{margin:0;background:var(--deep);color:var(--text);font:15px/1.45 var(--body);-webkit-font-smoothing:antialiased;word-break:keep-all}
+button,input,select{font:inherit;color:inherit}button{cursor:pointer;touch-action:manipulation}
+:focus-visible{outline:2px solid var(--ember);outline-offset:2px}
+h1,h2,h3,p{margin:0}h1,h2{font-family:var(--display);letter-spacing:-.01em}h1{font-size:20px}h2{font-size:17px}
+.app{width:100%;max-width:430px;border:0 solid #2a2a2f;background:var(--night);padding:max(12px,env(safe-area-inset-top)) 12px 16px}
+@media(min-width:800px){.page{padding:16px 0}.app{border-radius:22px;border-width:1px;overflow:clip}}
+.btn{min-height:44px;padding:0 15px;border-radius:12px;border:1px solid var(--line);background:var(--surface2);font-weight:600;white-space:nowrap}
+.fire{background:var(--ember);border-color:var(--ember);color:#2a1a08}.plain{background:none}
+.btn:disabled{opacity:.45;cursor:default}
+.muted{color:var(--muted);font-size:13px}
+
+.top{display:flex;gap:10px;align-items:center;margin-bottom:10px}
+.me{flex:1;min-width:0;min-height:44px;text-align:left;background:var(--surface);border:0;border-radius:12px;padding:5px 11px;font-size:13px;line-height:1.35}
+.me b{font-size:15px}.me small{display:block;color:var(--muted);font-size:12.5px}
+.ask{display:flex;gap:8px;align-items:center;background:var(--surface);border-radius:12px;padding:6px 6px 6px 11px;margin-bottom:10px;font-size:13.5px}.ask span{flex:1}
+.head{display:flex;align-items:center;gap:10px;margin:4px 0 8px}.head .btn{margin-left:auto}
+
+.place{padding:10px 0;border-top:1px solid #2a2a2f;scroll-margin-top:90px}
+.place.full{margin:0 -12px;padding:12px;background:linear-gradient(#3d2b15,#1d1610);border-color:var(--ember)}
+.place.flash{animation:flash 1.2s}@keyframes flash{from{background:#ffb45a55}}
+.line{display:flex;align-items:center;gap:10px}.what{flex:1;min-width:0}
+.what h3{font-size:16px;font-weight:600}.what h3 span{font-weight:500;color:var(--muted);margin-left:5px}
+.state{font-size:13.5px;color:var(--muted)}.state b{color:var(--ember);font-weight:600}
+.seats{display:grid;grid-template-columns:repeat(4,1fr);gap:5px;margin-top:8px}
+.seat{--c:var(--muted);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;min-width:0;min-height:62px;padding:5px 3px;border-radius:12px;border:1px dashed color-mix(in srgb,var(--c) 55%,transparent);color:var(--muted);font-size:13px}
+.seat i,.who i{font-style:normal;font-weight:600;font-size:12px;color:var(--c)}
+.seat .face{width:32px;height:32px}.seat span{max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.seat.on{border:1px solid transparent;background:color-mix(in srgb,var(--c) 24%,var(--night));color:var(--text)}
+.seat.mine{border-color:var(--ember)}
+.탱{--c:var(--탱)!important}.힐{--c:var(--힐)!important}.딜{--c:var(--딜)!important}
+.extra{margin-top:7px;font-size:13px;color:var(--muted);display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.link{background:none;border:0;padding:6px 0;text-decoration:underline;text-underline-offset:3px;font-size:13px;color:var(--text)}
+.done{display:flex;gap:8px;margin-top:10px}.done .btn{flex:1;padding:0 8px}
+.roster b{width:100%;font-weight:600}.roster{margin-top:8px;font-size:13.5px;display:flex;flex-wrap:wrap;gap:2px 12px}
+details{border-top:1px solid #2a2a2f;font-size:13.5px}summary{padding:11px 0;cursor:pointer;color:var(--muted)}
+.fold{display:flex;gap:6px;align-items:center;padding:3px 0}.fold .btn{min-height:36px;font-size:13px;padding:0 11px}
+.people{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}
+.who{--c:var(--muted);background:var(--surface);border-radius:9px;padding:4px 9px;font-size:13px;display:flex;gap:5px}.who em{font-style:normal;color:var(--muted)}
+
+.toasts{position:sticky;top:8px;height:0;z-index:5}
+.toast{display:flex;width:100%;background:#f4f1ea;color:#23263c;border-radius:16px;box-shadow:0 10px 30px #0009;margin-bottom:6px;animation:drop .25s}
+@keyframes drop{from{transform:translateY(-20px);opacity:0}}
+.toast button{background:none;border:0;color:inherit;text-align:left;padding:10px 12px}.toast .go{flex:1}.toast .x{padding:0 15px;font-size:20px}
+.toast b{display:block;font-size:14.5px}.toast span{font-size:13.5px}
+
+dialog{border:0;padding:16px;width:min(430px,100%);max-width:none;margin:auto auto 0;border-radius:20px 20px 0 0;background:var(--night);color:var(--text);max-height:92dvh;overflow:auto}
+dialog::backdrop{background:#000b}
+@media(min-width:800px){dialog{margin:auto;border-radius:20px}}
+.pick{display:grid;grid-template-columns:84px 1fr;gap:8px 6px;margin:12px 0;align-items:start;font-size:13.5px}
+.pick>span{padding-top:9px;color:var(--muted)}.pick div{display:flex;flex-wrap:wrap;gap:6px}
+.chip{min-height:38px;padding:0 10px;border-radius:10px;border:1px solid var(--line);background:none;font-size:13.5px}
+.chip[aria-pressed=true]{background:var(--ember);border-color:var(--ember);color:#2a1a08;font-weight:600}.chip:disabled{opacity:.4}
+output{font:700 30px/1.2 var(--display);color:var(--ember)}
+input[type=range]{width:100%;height:36px;accent-color:var(--ember);margin:2px 0 0;display:block}
+.marks{display:flex;justify-content:space-between;font-size:12.5px;color:var(--muted)}
+.can{background:var(--surface);border-radius:12px;padding:10px 12px;margin:10px 0}
+.acts{display:flex;gap:8px;margin-top:12px}.acts .fire{flex:1}
+.char{display:grid;gap:4px;padding:9px 0;border-top:1px solid #2a2a2f;font-size:13.5px}
+.char input{width:100%;height:44px;border-radius:10px;border:1px solid var(--line);background:var(--deep);padding:0 11px;font-size:16px}
+.toggle{display:flex;gap:10px;align-items:center;padding:11px 0;border-top:1px solid #2a2a2f}.toggle input{width:22px;height:22px;accent-color:var(--ember)}
+.camp{display:block;width:calc(100% + 24px);margin:0 -12px 6px}
+.flame{transform-origin:215px 92px;animation:flick 1.6s ease-in-out infinite alternate}@keyframes flick{from{transform:scale(.95,.93)}to{transform:scale(1.03,1.06)}}
+.art{width:46px;height:46px;flex:none;border-radius:13px;display:block}.face{width:24px;height:24px;flex:none;display:block}
+.me{display:flex;align-items:center;gap:8px}.me .face{width:34px;height:34px}.who{align-items:center;padding:3px 9px 3px 4px}
+.toast .go{display:flex;gap:10px;align-items:center}.toast .art{width:40px;height:40px}
+.pickhead{display:flex;gap:10px;align-items:center}
+/* 작은 창: 던전마다 한 줄 */
+@media(max-height:440px) and (min-width:200px),(max-width:300px){.camp,.seats,.extra,.roster,.online,.ask,details{display:none}.place{padding:5px 0}.place.full{padding:6px 12px}.art{width:32px;height:32px;border-radius:9px}h2{font-size:15px}.line .btn,.head .btn{min-height:36px;padding:0 10px}}
+@media(prefers-reduced-motion:reduce){*{animation:none!important}}
+.page{display:flex;justify-content:center}
+.app{min-height:100dvh;padding-bottom:max(16px,env(safe-area-inset-bottom))}
+@media(min-width:800px){.app{min-height:0}}
+.banner{position:sticky;top:0;z-index:4;margin:0 -12px 10px;padding:9px 12px;background:#3d2b15;border-bottom:1px solid var(--ember);font-size:13.5px;text-align:center}
+.who.off{opacity:.55}
+.flag{font-weight:600}
+.chips{display:flex;flex-wrap:wrap;gap:6px;padding:4px 0 8px;align-items:center}
+.char details{border:0}.char summary{padding:5px 0}
+.danger{color:#ff9a8f}

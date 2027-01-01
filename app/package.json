@@ -3,9 +3,9 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "dev": "wrangler dev",
+    "dev": "wrangler dev --port 8788",
     "test": "vitest run",
-    "check": "tsc --noEmit"
+    "check": "tsc --noEmit && tsc -p web --noEmit"
   },
   "devDependencies": {
     "@cloudflare/vitest-plugin": "^1.13.2",
