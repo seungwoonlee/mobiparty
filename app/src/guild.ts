@@ -1,6 +1,7 @@
 import { DurableObject } from "cloudflare:workers";
 import { credential, hash, newToken, same, setCookie } from "./auth";
 import { Live } from "./live";
+import { publicKey, readSub, send, type Note } from "./push";
 import { Store, type Info, type Session } from "./store";
 import { clean } from "./text";
 
@@ -43,7 +44,7 @@ export class Guild extends DurableObject<Cloudflare.Env> {
   constructor(ctx: DurableObjectState, env: Cloudflare.Env) {
     super(ctx, env);
     this.store = new Store(ctx.storage);
-    this.live = new Live(ctx, this.store, (a) => this.send(`connector:${a.member}`, { type: "alert", title: a.title, body: a.body, tier: a.tiers[0] }));
+    this.live = new Live(ctx, this.store, ({ member, title, body, tiers }) => this.notify(member, { title, body, tier: tiers[0]! }));
     ctx.blockConcurrencyWhile(async () => {
       this.sweepAt = (await ctx.storage.get<number>("sweepAt")) ?? 0;
       if (!this.sweepAt) await ctx.storage.put("sweepAt", (this.sweepAt = Date.now() + DAY));
@@ -141,6 +142,27 @@ export class Guild extends DurableObject<Cloudflare.Env> {
         this.kick(`m:${id}`);
         return withCookie("");
       }
+      case "GET /api/push": {
+        const me = await this.active(req);
+        return { key: publicKey(this.env.VAPID_PRIVATE_KEY), on: this.store.subs(me.id).some((s) => s.device === me.device) };
+      }
+      case "POST /api/push": {
+        const b = await readBody(req), me = await this.active(req), sub = readSub(b.subscription);
+        if (me.kind !== "web") throw new Refuse(403, "휴대폰이나 브라우저에서만 할 수 있습니다.");
+        if (!sub) throw new Refuse(400, "이 브라우저의 알림은 쓸 수 없습니다. 크롬, 엣지, 사파리, 파이어폭스로 열어 주세요.");
+        this.store.setSub(me.device, me.id, sub, url.origin);
+        return {};
+      }
+      case "POST /api/push/off": this.store.dropSub((await this.active(req)).device); return {};
+      case "POST /api/push/test": {
+        const me = await this.active(req), mine = this.store.subs(me.id).find((s) => s.device === me.device), secret = this.env.VAPID_PRIVATE_KEY;
+        if (!mine || !secret) throw new Refuse(409, "이 기기는 알림이 꺼져 있습니다. 먼저 알림을 켜 주세요.");
+        if (!this.store.attempt("push-test", String(me.id), 10, 10 * MINUTE, Date.now())) throw new Refuse(429, "시험 알림을 너무 많이 보냈습니다. 10분 뒤에 다시 해 주세요.");
+        const r = await send(secret, mine.sub, mine.origin, { title: "알림이 잘 와요", body: "이제 같이 갈 사람이 모이면 이렇게 알려 드릴게요", tier: "" });
+        if (r === "gone") this.store.dropSub(me.device, mine.sub.endpoint);
+        if (r !== "ok") throw new Refuse(502, "시험 알림을 보내지 못했습니다. 알림을 껐다가 다시 켜 주세요.");
+        return {};
+      }
       case "GET /api/ws": return this.openSocket(req, url);
     }
     throw new Refuse(404, "없는 주소입니다.");
@@ -184,7 +206,19 @@ export class Guild extends DurableObject<Cloudflare.Env> {
     this.store.dropDevice(device);
     for (const d of all) this.kick(`d:${d}`);
   }
-  private send(tag: string, message: object) {
+  /** 휴대폰으로 보내고, 하나도 닿지 않으면 커넥터로 보낸다. 기다리지 않는다 */
+  private notify(member: number, note: Note, except?: number) {
+    this.ctx.waitUntil((async () => {
+      const secret = this.env.VAPID_PRIVATE_KEY, subs = secret ? this.store.subs(member).filter((s) => s.device !== except) : [];
+      const sent = await Promise.all(subs.map(async (s) => {
+        const r = await send(secret!, s.sub, s.origin, note);
+        if (r === "gone") this.store.dropSub(s.device, s.sub.endpoint);
+        return r;
+      }));
+      if (!sent.includes("ok")) this.tell(`connector:${member}`, { type: "alert", ...note });
+    })());
+  }
+  private tell(tag: string, message: object) {
     for (const ws of this.ctx.getWebSockets(tag)) {
       try { ws.send(JSON.stringify(message)); } catch { /* 막 닫히는 중인 연결 */ }
     }
@@ -198,8 +232,9 @@ export class Guild extends DurableObject<Cloudflare.Env> {
     const t = this.store.useTicket("link", typeof b.code === "string" ? b.code : "", now);
     if (!t) throw new Refuse(410, "번호가 맞지 않거나 시간이 지났습니다. 새 번호를 받아 주세요.");
     const label = clean(b.label, 40) || "이름 없는 기기";
-    this.store.addWeb(t.member, label, tokenHash, null, now);
-    this.send(`m:${t.member}`, { type: "device_added", label });
+    const device = this.store.addWeb(t.member, label, tokenHash, null, now);
+    this.tell(`m:${t.member}`, { type: "device_added", label });
+    this.notify(t.member, { title: "새 기기가 연결됐어요", body: `${label}에서 내 계정에 연결했어요. 내가 한 게 아니면 내 기기에서 끊어 주세요`, tier: "" }, device);
     return withCookie(token);
   }
 
@@ -240,7 +275,9 @@ export class Guild extends DurableObject<Cloudflare.Env> {
     if (!this.store.attempt("join", ipOf(req), 5, HOUR, now)) throw new Refuse(429, "신청을 너무 많이 보냈습니다. 한 시간 뒤에 다시 해 주세요.");
     if (!invited) throw new Refuse(403, "초대코드가 맞지 않습니다.");
     if (this.store.pendingCount() >= 30) throw new Refuse(429, "기다리는 신청이 많습니다. 길드장에게 알려 주세요.");
-    return { token, code: this.store.addPending(name, info(b.info), clean(b.label, 40) || "이름 없는 기기", tokenHash, now) };
+    const code = this.store.addPending(name, info(b.info), clean(b.label, 40) || "이름 없는 기기", tokenHash, now);
+    for (const id of this.store.admins()) this.notify(id, { title: "가입 신청이 왔어요", body: `${name} 님이 가입을 신청했어요. 확인 번호를 맞춰 보고 승인해 주세요`, tier: "" });
+    return { token, code };
   }
 
   private async claim(req: Request) {

@@ -2,7 +2,7 @@
 
 > **작업하는 에이전트에게:** 필수 하위 스킬: superpowers:subagent-driven-development 또는 superpowers:executing-plans로 작업 단위마다 진행한다. 단계는 체크박스(`- [ ]`)로 표시한다.
 
-상태: **작업 6까지 완료.** 작업 0은 다른 레이드·어비스 기록과 시험 화면 지우기만 남았다. 작업은 `mobiparty-v2` 브랜치에서 한다.
+상태: **작업 7까지 완료.** 작업 0은 다른 레이드·어비스 기록과 시험 화면 지우기만 남았다. 작업은 `mobiparty-v2` 브랜치에서 한다.
 
 **목표:** 접속한 길드원끼리 갈 수 있는 곳을 알려 주고 "갈래요"를 모으는 서비스를 Cloudflare 위에 만든다.
 
@@ -294,14 +294,14 @@ export function decide(world: World, log: Log, now: number): Alert[];   // World
 
 `POST /api/push` `{subscription}`, `DELETE /api/push`. 비밀 값 `VAPID_PRIVATE_KEY`. `push.ts`는 `send(sub, alert): Promise<"ok" | "gone" | "fail">`.
 
-- [ ] **1단계: 시험을 쓴다**(바깥으로 나가는 요청은 가짜로 바꾼다).
+- [x] **1단계: 시험을 쓴다**(바깥으로 나가는 요청은 가짜로 바꾼다).
   - 휴대폰을 연결한 사람은 웹 알림만, 연결하지 않은 사람은 커넥터에 `{type:"alert", title, body, tier}`만
   - 404나 410이 오면 그 주소를 지우고 **같은 알림을 커넥터로** 보낸다
   - 500이면 한 번만 다시 시도하고, 실패해도 다른 사람의 알림은 간다
   - 알림 주소는 알려진 푸시 서비스(`fcm.googleapis.com`, `*.push.apple.com`, `*.notify.windows.com`, `updates.push.services.mozilla.com`)만 받고 나머지는 400
   - 가입 신청이 오면 관리자에게, 새 기기가 붙으면 본인의 다른 기기에 알린다
-- [ ] **2~4단계:** 실패 확인 → 구현 → `npx vitest run test/push.test.ts` 통과. 유효 시간은 10분으로 두어 늦은 알림이 오지 않게 하고, 알림을 누르면 `/#던전`이 열린다.
-- [ ] **5단계:** 커밋 `휴대폰과 PC 알림 보내기 추가`
+- [x] **2~4단계:** 실패 확인 → 구현 → `npx vitest run test/push.test.ts` 통과. 유효 시간은 10분으로 두어 늦은 알림이 오지 않게 하고, 알림을 누르면 `/#던전`이 열린다.
+- [x] **5단계:** 커밋 `휴대폰과 PC 알림 보내기 추가`
 
 ## 작업 8: 모집 화면
 

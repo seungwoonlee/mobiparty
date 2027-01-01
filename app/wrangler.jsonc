@@ -4,7 +4,10 @@
   "main": "src/index.ts",
   "compatibility_date": "2026-12-01",
   "workers_dev": true,
-  // 비밀 값 INVITE, ADMIN_CODE는 여기 적지 않는다. 이 PC에서는 .dev.vars, 공개할 때는 wrangler secret put
+  // 비밀 값 INVITE, ADMIN_CODE, VAPID_PRIVATE_KEY는 여기 적지 않는다. 이 PC에서는 .dev.vars, 공개할 때는 wrangler secret put
+  "build": { "command": "node build.mjs", "watch_dir": ["src", "web"] },
+  // /open, /link 같은 주소도 같은 화면을 준다
+  "assets": { "directory": "./dist", "not_found_handling": "single-page-application", "run_worker_first": ["/api/*"] },
   "durable_objects": { "bindings": [{ "name": "GUILD", "class_name": "Guild" }] },
   "migrations": [{ "tag": "v1", "new_sqlite_classes": ["Guild"] }]
 }

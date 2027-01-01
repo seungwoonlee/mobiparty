@@ -1,5 +1,6 @@
 import type { Alert, Hold, Log } from "./alerts";
 import { CATALOG } from "./catalog";
+import type { Sub } from "./push";
 import { weekStart, type Char, type Tier } from "./rules";
 
 export type Info = { realm?: string; job?: string; level?: number; cp?: number };
@@ -50,6 +51,7 @@ export class Store {
       CREATE TABLE IF NOT EXISTS intent (member INTEGER NOT NULL, tier TEXT NOT NULL, char INTEGER NOT NULL, at INTEGER NOT NULL, PRIMARY KEY (member, tier));
       CREATE TABLE IF NOT EXISTS hold (member INTEGER NOT NULL, tier TEXT NOT NULL, since INTEGER NOT NULL, PRIMARY KEY (member, tier));
       CREATE TABLE IF NOT EXISTS alert_log (member INTEGER NOT NULL, kind TEXT NOT NULL, tier TEXT NOT NULL, at INTEGER NOT NULL);
+      CREATE TABLE IF NOT EXISTS push_sub (device INTEGER PRIMARY KEY, member INTEGER NOT NULL, endpoint TEXT NOT NULL UNIQUE, sub TEXT NOT NULL, origin TEXT NOT NULL);
       CREATE TABLE IF NOT EXISTS recruit (tier TEXT PRIMARY KEY, member INTEGER NOT NULL, floor INTEGER NOT NULL);
     `);
     // 처음 한 번만 채운다. 길드장이 지운 난이도가 되살아나지 않게 표가 없을 때만
@@ -94,8 +96,8 @@ export class Store {
     return { ...member(r), device: r.device as number, parent: r.parent as number | null, kind };
   }
 
-  addWeb(memberId: number, label: string, tokenHash: string, parent: number | null, now: number) {
-    this.all("INSERT INTO device (member, kind, label, token_hash, seen_at, parent) VALUES (?, 'web', ?, ?, ?, ?)", memberId, label, tokenHash, now, parent);
+  addWeb(memberId: number, label: string, tokenHash: string, parent: number | null, now: number): number {
+    return this.one("INSERT INTO device (member, kind, label, token_hash, seen_at, parent) VALUES (?, 'web', ?, ?, ?, ?) RETURNING id", memberId, label, tokenHash, now, parent)!.id as number;
   }
   /** 커넥터가 연 모집 화면은 커넥터와 한 기기로 보여 준다 */
   devices = (memberId: number): Device[] =>
@@ -105,6 +107,7 @@ export class Store {
   dropDevice(id: number) {
     this.ctx.transactionSync(() => {
       this.all("DELETE FROM ticket WHERE device = ?1 OR device IN (SELECT id FROM device WHERE parent = ?1)", id);
+      this.all("DELETE FROM push_sub WHERE device = ?1 OR device IN (SELECT id FROM device WHERE parent = ?1)", id);
       this.all("DELETE FROM device WHERE id = ?1 OR parent = ?1", id);
     });
   }
@@ -133,7 +136,7 @@ export class Store {
   private lastAdmin = (id: number) => this.count("member WHERE id = ? AND admin = 1 AND state = 'active'", id) > 0 && this.count("member WHERE admin = 1 AND state = 'active'") === 1;
   /** 회원에게 딸린 기록. 새 표를 만들면 여기에 더한다 */
   private wipe(id: number) {
-    for (const t of ["device", "ticket", "char", "presence", "intent", "recruit", "hold", "alert_log"]) this.all(`DELETE FROM ${t} WHERE member = ?`, id);
+    for (const t of ["device", "ticket", "char", "presence", "intent", "recruit", "hold", "alert_log", "push_sub"]) this.all(`DELETE FROM ${t} WHERE member = ?`, id);
   }
   /** 내보내기: 바로 못 들어오게 하고 이름만 30일 남긴다 */
   remove(id: number, now: number): "ok" | "missing" | "last" {
@@ -211,6 +214,12 @@ export class Store {
     for (const h of fresh) this.all("INSERT INTO hold (member, tier, since) VALUES (?, ?, ?)", h.member, h.tier, h.since);
     return [...old.filter((h) => keep.has(key(h))), ...fresh];
   }
+  /** 같은 브라우저가 다시 연결되면 주소가 같으므로 예전 것을 덮는다 */
+  setSub = (device: number, memberId: number, s: Sub, origin: string) => this.all("INSERT OR REPLACE INTO push_sub (device, member, endpoint, sub, origin) VALUES (?, ?, ?, ?, ?)", device, memberId, s.endpoint, JSON.stringify(s), origin);
+  dropSub = (device: number, endpoint?: string) => this.all("DELETE FROM push_sub WHERE device = ?1 AND (?2 IS NULL OR endpoint = ?2)", device, endpoint ?? null);
+  subs = (memberId: number) => this.all("SELECT * FROM push_sub WHERE member = ?", memberId).map((r) => ({ device: r.device as number, sub: JSON.parse(r.sub as string) as Sub, origin: r.origin as string }));
+  admins = (): number[] => this.active().filter((m) => m.admin).map((m) => m.id);
+
   alertLog = () => this.all("SELECT * FROM alert_log") as unknown as Log;
   logAlert(a: Alert, now: number) { for (const t of a.tiers) this.all("INSERT INTO alert_log (member, kind, tier, at) VALUES (?, ?, ?, ?)", a.member, a.kind, t, now); }
   /** 명단이 비면 다음에 모였을 때 다시 알린다 */

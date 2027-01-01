@@ -4,7 +4,7 @@ export { Guild } from "./guild";
 
 declare global {
   namespace Cloudflare {
-    interface Env { GUILD: DurableObjectNamespace<Guild>; INVITE?: string; ADMIN_CODE?: string }
+    interface Env { GUILD: DurableObjectNamespace<Guild>; INVITE?: string; ADMIN_CODE?: string; VAPID_PRIVATE_KEY?: string }
     interface GlobalProps { mainModule: typeof import("./index") }
   }
 }
