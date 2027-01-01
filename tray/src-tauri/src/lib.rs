@@ -18,6 +18,8 @@ const INVITE: &str = match option_env!("MOBIPARTY_INVITE") { Some(s) => s, None 
 const SERVER: &str = env!("MOBIPARTY_SERVER");
 #[cfg(not(debug_assertions))]
 const INVITE: &str = env!("MOBIPARTY_INVITE");
+#[cfg(not(debug_assertions))]
+const _: () = assert!(!INVITE.is_empty() && SERVER.len() > 8 && SERVER.as_bytes()[SERVER.len() - 1] != b'/', "MOBIPARTY_SERVER는 끝에 /가 없는 주소, MOBIPARTY_INVITE는 초대코드");
 
 struct Rest(CheckMenuItem<Wry>);
 

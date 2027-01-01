@@ -79,6 +79,7 @@ async function check() {
 async function connect() {
   say("연결하는 중");
   const { ticket } = await api<{ ticket: string }>("/api/ticket", {});
+  ws?.close(); // 확인이 겹쳐 두 번 들어와도 연결은 하나만 남긴다
   const me = (ws = new WebSocket(`${SERVER.replace(/^http/, "ws")}/api/ws?ticket=${ticket}`));
   alive = true;
   me.onopen = () => { if (ws !== me) return; tries = 0; sent = ""; count = 0; say("연결됨"); };

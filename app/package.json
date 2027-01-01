@@ -5,6 +5,7 @@
   "scripts": {
     "dev": "wrangler dev --port 8788",
     "test": "vitest run",
+    "sim": "esbuild sim.ts --bundle --platform=node --format=esm --outfile=.wrangler/sim.mjs --log-level=error && node .wrangler/sim.mjs",
     "check": "tsc --noEmit && tsc -p web --noEmit"
   },
   "devDependencies": {
