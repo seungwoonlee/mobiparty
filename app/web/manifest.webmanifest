@@ -1,6 +1,7 @@
 {
   "id": "/",
-  "name": "MobiParty",
+  "name": "MobiParty 전설 길드",
+  "description": "마비노기 모바일 아이라서버 전설 길드",
   "short_name": "MobiParty",
   "lang": "ko",
   "start_url": "/",

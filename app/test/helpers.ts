@@ -79,7 +79,7 @@ export async function socket(o: { ticket?: string; cookie?: string; origin?: str
 }
 
 export const INFO = { type: "info", realm: "알리사", job: "전사", level: 100, cp: 200_000, resist: 9_000, raidLeft: 4, abyssLeft: 3, cleared: [] as string[], busy: false };
-const settle = () => new Promise((r) => setTimeout(r, 15));
+const settle = () => new Promise((r) => setTimeout(r, 40));
 
 /** 커넥터로 접속한다. info를 주면 게임도 켠다 */
 export async function connector(token: string, info?: Partial<typeof INFO>) {

@@ -236,7 +236,7 @@ export class Live {
       return JSON.stringify({
         type: "state",
         me: {
-          member: id, name: m.name, admin: m.admin, rest: m.rest > now, current: p?.char ?? null, chars: chars.get(id) ?? [],
+          member: id, name: m.name, admin: m.admin, waiting: m.admin ? this.store.pendingCount() : 0, rest: m.rest > now, current: p?.char ?? null, chars: chars.get(id) ?? [],
           status: !p ? "offline" : p.char === null ? "game_off" : p.until === null ? "online" : "grace",
           picks: intents.filter((i) => i.member === id).map((i) => i.tier),
         },

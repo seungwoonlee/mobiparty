@@ -16,6 +16,7 @@
     "wrangler": "^4.177.0"
   },
   "dependencies": {
-    "@pushforge/builder": "^2.0.5"
+    "@pushforge/builder": "^2.0.5",
+    "qrcode-generator": "^2.0.4"
   }
 }

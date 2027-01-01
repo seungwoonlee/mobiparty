@@ -1,6 +1,10 @@
 // 모닥불, 얼굴, 던전 그림. 승인된 시안에서 그대로 옮겼다.
 import { roleOf } from "../src/rules";
 
+export const GUILD = "마비노기 모바일 아이라서버 전설 길드";
+/** 모집 화면 밖에서 쓰는 로고 */
+export const LOGO = `<div class="logo"><img src="/icon-180.png" alt="" width="52" height="52"><div><h1>MobiParty</h1><p>${GUILD}</p></div></div>`;
+
 export type Who = { name: string; job: string };
 const HAIR = ["#6b4a3a", "#e3b35c", "#a8556b", "#54627f", "#d9d3e6", "#3c3550", "#c9764a"];
 const JOB: Record<string, string> = { 전사: "⚔️", 기사: "🛡️", 빙결술사: "❄️", 힐러: "🌿", 사제: "✨", 수도사: "🙏", 궁수: "🏹", 장궁병: "🎯", 화염술사: "🔥", 음유시인: "🎵" };
@@ -22,5 +26,5 @@ export const art = (dungeon: string): string => `<svg class="art" viewBox="0 0 4
 export function camp(online: Who[]): string {
   const X = [150, 280, 108, 322, 66, 364, 26, 404], Y = [66, 66, 60, 60, 64, 64, 58, 58], n = online.length;
   const people = online.slice(0, 8).map((c, i) => `<g transform="translate(${X[i]! - 19} ${Y[i]! - 19})"><path d="M5 46q1-14 14-14t14 14z" fill="${{ 탱: "#5f8de0", 힐: "#4fae80", 딜: "#d96b61" }[roleOf(c.job)]}"/><svg width="38" height="38" viewBox="0 0 48 48">${faceIn(c)}</svg></g>`).join("");
-  return `<svg class="camp" viewBox="0 0 430 118" role="img" aria-label="모닥불 앞에 ${n}명이 모여 있어요"><rect width="430" height="118" fill="#0d0d0f"/><circle cx="385" cy="22" r="12" fill="#f5e6b8"/><circle cx="379" cy="19" r="11" fill="#0d0d0f"/><g fill="#f1ede2"><circle cx="40" cy="18" r="1.2"/><circle cx="96" cy="30" r="1"/><circle cx="160" cy="14" r="1.4"/><circle cx="262" cy="24" r="1"/><circle cx="318" cy="12" r="1.3"/></g><path d="M0 88 18 46l12 24 16-38 18 44 14-26 18 38zM430 88l-16-44-14 26-18-40-16 42-14-22-20 38z" fill="#1c1d22"/><path d="M0 92q215-26 430 0v26H0z" fill="#1b241d"/><ellipse cx="215" cy="98" rx="105" ry="17" fill="#ffb45a" opacity=".22"/>${people}<g class="flame"><path d="M215 94c-20 0-22-18-11-29 1 6 4 7 6 6-3-12 4-19 11-25-1 10 15 18 13 33-1 9-8 15-19 15z" fill="#ff8a4a"/><path d="M215 94c-11 0-12-11-5-17 1 4 3 4 4 3 0-6 3-9 6-11 0 6 7 10 6 17-1 5-5 8-11 8z" fill="#ffd66e"/></g><path d="m194 99 42-9M194 90l42 9" stroke="#8a5638" stroke-width="7" stroke-linecap="round"/>${n > 8 ? `<text x="215" y="114" text-anchor="middle" fill="#f1ede2" font-size="12">외 ${n - 8}명</text>`:""}</svg>`;
+  return `<svg class="camp" viewBox="0 0 430 118" role="img" aria-label="모닥불 앞에 ${n}명이 모여 있어요"><rect width="430" height="118" fill="#0d0d0f"/><circle cx="385" cy="22" r="12" fill="#f5e6b8"/><circle cx="379" cy="19" r="11" fill="#0d0d0f"/><g fill="#f1ede2"><circle cx="40" cy="18" r="1.2"/><circle cx="96" cy="30" r="1"/><circle cx="160" cy="14" r="1.4"/><circle cx="262" cy="24" r="1"/><circle cx="318" cy="12" r="1.3"/></g><path d="M0 88 18 46l12 24 16-38 18 44 14-26 18 38zM430 88l-16-44-14 26-18-40-16 42-14-22-20 38z" fill="#1c1d22"/><path d="M0 92q215-26 430 0v26H0z" fill="#1b241d"/><ellipse cx="215" cy="98" rx="105" ry="17" fill="#ffb45a" opacity=".22"/>${people}<text class="guild" x="215" y="30" text-anchor="middle">${GUILD}</text><g class="flame"><path d="M215 94c-20 0-22-18-11-29 1 6 4 7 6 6-3-12 4-19 11-25-1 10 15 18 13 33-1 9-8 15-19 15z" fill="#ff8a4a"/><path d="M215 94c-11 0-12-11-5-17 1 4 3 4 4 3 0-6 3-9 6-11 0 6 7 10 6 17-1 5-5 8-11 8z" fill="#ffd66e"/></g><path d="m194 99 42-9M194 90l42 9" stroke="#8a5638" stroke-width="7" stroke-linecap="round"/>${n > 8 ? `<text x="215" y="114" text-anchor="middle" fill="#f1ede2" font-size="12">외 ${n - 8}명</text>`:""}</svg>`;
 }

@@ -112,6 +112,18 @@ export class Guild extends DurableObject<Cloudflare.Env> {
         this.kick(`m:${id}`);
         return {};
       }
+      case "POST /api/admin/tier": {
+        const b = await this.adminBody(req), name = clean(b.name, 20), tier = clean(b.tier, 20), whole = (v: unknown, min: number): v is number => Number.isInteger(v) && (v as number) >= min && (v as number) < 10_000_000;
+        const { id, size, kind, min, rec, over, resist } = b;
+        if (!name || !tier) throw new Refuse(400, "던전 이름과 난이도를 1~20자로 적어 주세요.");
+        if ((size !== 4 && size !== 8) || (kind !== "raid" && kind !== "abyss") || !whole(resist, 0)) throw new Refuse(400, "인원, 종류, 마도 저항을 다시 확인해 주세요.");
+        if (!whole(min, 1) || !whole(rec, min) || !whole(over, rec)) throw new Refuse(400, "전투력은 최소, 권장, 압도 순으로 커야 합니다.");
+        if ((id !== undefined && typeof id !== "string") || !this.store.saveTier({ id, name, tier, size, kind, min, rec, over, resist })) throw new Refuse(400, "없는 난이도입니다. 화면을 새로 열어 주세요.");
+        return {};
+      }
+      case "POST /api/admin/tier/remove":
+        if (!this.store.removeTier(String((await this.adminBody(req)).id))) throw new Refuse(404, "이미 지운 난이도입니다.");
+        return {};
       case "POST /api/device/code": {
         const me = await this.active(req), expiresAt = Date.now() + 5 * MINUTE, code = this.store.newCode(me.id, me.device, expiresAt);
         return { code, url: `${url.origin}/link#${code}`, expiresAt };

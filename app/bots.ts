@@ -17,13 +17,13 @@ async function call(path: string, body: unknown, o: { token?: string; cookie?: s
 const ticket = async (b: Bot) => (await call("/api/ticket", {}, b)).ticket as string;
 const ws = (query: string, headers?: Record<string, string>) => new Promise<WebSocket>((ok, no) => { const s = new WebSocket(`ws://${url.host}/api/ws${query}`, { headers } as any); s.onopen = () => ok(s); s.onerror = () => no(new Error("연결 실패")); });
 const any = <T>(a: T[]): T => a[Math.floor(Math.random() * a.length)]!;
-const info = (b: Bot, more = {}) => JSON.stringify({ type: "info", realm: "알리사", job: b.job, level: 100, cp: b.cp, resist: b.resist, raidLeft: 4, abyssLeft: 3, cleared: [], busy: false, ...more });
+const info = (b: Bot, more = {}) => JSON.stringify({ type: "info", realm: "아이라", job: b.job, level: 100, cp: b.cp, resist: b.resist, raidLeft: 4, abyssLeft: 3, cleared: [], busy: false, ...more });
 
 async function up(n: number) {
   const NAMES = ["가온", "나래사제", "하람", "빅클라우드", "루미", "단비", "도토리", "모래", "별하", "은가람", "새벽", "초코우유", "달토끼", "솔방울", "너구리", "구름빵", "한겨울", "봄날", "여우비", "호두", "감자", "무지개", "바람개비", "라떼", "마루", "보리", "소나기", "아람", "자두", "참새"];
   const JOBS = ["전사", "사제", "궁수", "화염술사", "음유시인", "빙결술사", "장궁병", "힐러", "기사", "수도사"];
   while (saved.length < n) {
-    const i = saved.length, name = NAMES[i] ?? `길드원${i}`, job = JOBS[i % JOBS.length]!, { token } = await call("/api/join", { invite: vars.INVITE, name, label: "가짜 PC", info: { realm: "알리사", job, cp: 100_000 } });
+    const i = saved.length, name = NAMES[i] ?? `길드원${i}`, job = JOBS[i % JOBS.length]!, { token } = await call("/api/join", { invite: vars.INVITE, name, label: "가짜 PC", info: { realm: "아이라", job, cp: 100_000 } });
     if (!i) await call("/api/admin/claim", { code: vars.ADMIN_CODE }, { token });
     else { const m = (await call("/api/admin/members", undefined, saved[0]!)).members.find((m: any) => m.name === name && m.state === "pending"); await call("/api/admin/approve", { id: m.id, existing: m.existing }, saved[0]!); }
     saved.push({ name, job, cp: 80_000 + Math.floor(Math.random() * 50_000), resist: 3_000 + Math.floor(Math.random() * 2_000), token });

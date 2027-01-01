@@ -11,7 +11,7 @@ function state(lists: Record<string, L> = {}, o: { chars?: Char[]; online?: Stat
   const chars = o.chars ?? [char()];
   return {
     type: "state", tiers: CATALOG, online: o.online ?? [{ member: 1, name: "가온", job: "전사", cp: 200_000, off: false }],
-    me: { member: 1, name: "가온", admin: false, rest: false, status: "online", current: chars[0]?.id ?? null, chars, picks: [], ...o.me },
+    me: { member: 1, name: "가온", admin: false, waiting: 0, rest: false, status: "online", current: chars[0]?.id ?? null, chars, picks: [], ...o.me },
     lists: CATALOG.map((t) => ({ tier: t.id, joined: [], recruit: null, possible: false, mine: false, fit: 1, fits: [], call: [], ...lists[t.id] })),
   };
 }

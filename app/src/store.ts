@@ -193,6 +193,25 @@ export class Store {
   tiers = (): Tier[] => this.all("SELECT * FROM tier ORDER BY size, kind DESC, dungeon, ord").map(tier);
   putTier = (t: Tier) => this.all("INSERT OR REPLACE INTO tier VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)", t.id, t.dungeon, t.name, t.tier, t.size, t.kind, t.min, t.rec, t.over, t.resist, t.order);
 
+  /** 같은 던전 안에서는 권장 전투력이 높을수록 높은 난이도다 */
+  saveTier(t: Omit<Tier, "id" | "dungeon" | "order"> & { id?: string }): boolean {
+    return this.ctx.transactionSync(() => {
+      const all = this.tiers(), old = all.find((x) => x.id === t.id);
+      if (t.id !== undefined && !old) return false;
+      const dungeon = all.find((x) => x.name === t.name && x.kind === t.kind)?.dungeon ?? `d${crypto.randomUUID().slice(0, 8)}`;
+      this.putTier({ ...t, id: old?.id ?? `t${crypto.randomUUID().slice(0, 8)}`, dungeon: old?.dungeon ?? dungeon, order: 0 });
+      const same = this.tiers().filter((x) => x.dungeon === (old?.dungeon ?? dungeon)).sort((a, b) => a.rec - b.rec);
+      for (const [i, x] of same.entries()) this.all("UPDATE tier SET ord = ? WHERE id = ?", i + 1, x.id);
+      return true;
+    });
+  }
+  removeTier(id: string): boolean {
+    return this.ctx.transactionSync(() => {
+      for (const t of ["intent", "recruit", "hold"]) this.all(`DELETE FROM ${t} WHERE tier = ?`, id);
+      return this.all("DELETE FROM tier WHERE id = ? RETURNING id", id).length > 0;
+    });
+  }
+
   intents = () => this.all("SELECT * FROM intent ORDER BY at, rowid").map((r) => ({ member: r.member as number, tier: r.tier as string, char: r.char as number, at: r.at as number }));
   addIntent = (memberId: number, tierId: string, charId: number, now: number) => this.all("INSERT OR IGNORE INTO intent (member, tier, char, at) VALUES (?, ?, ?, ?)", memberId, tierId, charId, now);
   changeIntent = (memberId: number, tierId: string, charId: number) => this.all("UPDATE intent SET char = ? WHERE member = ? AND tier = ?", charId, memberId, tierId);

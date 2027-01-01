@@ -1,6 +1,8 @@
 // 서버와 이어 두고, 누른 것을 보내고, 바뀐 조각만 다시 그린다.
 import { seats } from "../src/rules";
 import type { State } from "../src/state";
+import { account, type Ctx } from "./account";
+import { LOGO } from "./art";
 import { countLine, esc, full, lack, meSheet, nf, parts, recruitSheet, visible } from "./board";
 
 const $ = <T extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as T;
@@ -8,12 +10,14 @@ const app = $("app"), dlg = $<HTMLDialogElement>("dlg"), toasts = $("toasts"), b
 let state: State | undefined, ws: WebSocket | undefined, tries = 0, timer = 0, jumpTo = "", pick = { id: "", floor: 0 };
 const drawn = new Map<string, string>();
 
-export function toast(title: string, body = "", tier = "") {
+/** 창이 열려 있어도 그 위에 보이도록 popover로 띄운다 */
+function toast(title: string, body = "", tier = "") {
   const t = document.createElement("div");
   t.className = "toast";
   t.innerHTML = `<button class="go" ${tier ? `data-a="jump" data-k="${esc(tier)}"` : ""}><span><b>${esc(title)}</b>${esc(body)}</span></button><button class="x" aria-label="닫기">×</button>`;
   t.querySelector<HTMLElement>(".x")!.onclick = () => t.remove();
   toasts.replaceChildren(t);
+  toasts.hidePopover(); toasts.showPopover();
   setTimeout(() => t.remove(), 9_000);
 }
 const say = (text: string) => { banner.textContent = text; banner.hidden = !text; };
@@ -23,6 +27,7 @@ const say = (text: string) => { banner.textContent = text; banner.hidden = !text
 function draw() {
   if (!state) return;
   const f = document.activeElement instanceof HTMLElement ? { ...document.activeElement.dataset } : {};
+  if (!drawn.size) app.replaceChildren(); // 연결 안내 같은 앞 화면을 치운다
   for (const [name, html] of Object.entries(parts(state, Date.now()))) {
     if (drawn.get(name) === html && $(`s-${name}`)) continue;
     let el = $(`s-${name}`);
@@ -36,7 +41,7 @@ function draw() {
   if (jumpTo) { const id = jumpTo; jumpTo = ""; jump(id); }
 }
 /** 화면 전체를 다른 것으로 바꾼다 */
-export function screen(html: string) { drawn.clear(); state = undefined; app.innerHTML = html; }
+function screen(html: string) { drawn.clear(); state = undefined; dlg.close(); toasts.replaceChildren(); app.innerHTML = html; }
 function jump(id: string) {
   const e = $(`p-${id}`);
   if (!e) return;
@@ -46,8 +51,8 @@ function jump(id: string) {
 
 // ---- 연결
 
-export async function api<T = any>(path: string, body?: unknown): Promise<T> {
-  const r = await fetch(path, body === undefined ? {} : { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body) });
+async function api<T = any>(path: string, body?: unknown): Promise<T> {
+  const r = await fetch(path, body === undefined ? { signal: AbortSignal.timeout(15_000) } : { signal: AbortSignal.timeout(15_000), method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body) });
   const v = await r.json().catch(() => ({}));
   if (!r.ok) throw Object.assign(new Error(v.error ?? "서버에 닿지 못했습니다. 잠시 뒤에 다시 해 주세요."), { status: r.status });
   return v;
@@ -58,14 +63,17 @@ const send = (m: object): boolean => {
   return true;
 };
 
+/** 살아 있는지 바로 확인한다 */
+let probe = () => {};
 function connect() {
   clearTimeout(timer);
   if (ws && ws.readyState <= WebSocket.OPEN) return;
+  ws = undefined;
   const me = (ws = new WebSocket(`${location.protocol === "https:" ? "wss" : "ws"}://${location.host}/api/ws`));
   let beat = 0, alive = true;
   me.onopen = () => {
     // 화면이 잠겼다 켜지면 끊긴 줄 모르는 연결이 남는다
-    beat = window.setInterval(() => { if (!alive) return me.close(); alive = false; me.send("ping"); }, 20_000);
+    beat = window.setInterval(() => { if (!alive) { me.close(); return lost(); } alive = false; me.send("ping"); }, 20_000);
   };
   me.onmessage = (e) => {
     alive = true;
@@ -73,14 +81,22 @@ function connect() {
     const m = JSON.parse(e.data);
     if (m.type === "state") { tries = 0; say(""); state = m; draw(); }
     else if (m.type === "error") toast("할 수 없어요", m.message);
-    else if (m.type === "device_added") toast("새 기기가 연결됐어요", m.label);
+    else if (m.type === "device_added") { toast("새 기기가 연결됐어요", m.label); pages.added(); }
   };
-  me.onclose = (e) => {
+  // 서버가 답이 없으면 닫힘 소식도 늦게 오므로 기다리지 않고 바로 다시 잇는다
+  const lost = (code = 0) => {
     clearInterval(beat);
     if (ws !== me) return;
-    if (e.code === 4003) return void start();
+    ws = undefined;
+    if (code === 4003) return void start();
     say("다시 연결하는 중이에요");
     timer = window.setTimeout(again, [1, 2, 5, 10][Math.min(tries++, 3)]! * 1_000);
+  };
+  me.onclose = (e) => lost(e.code);
+  probe = () => {
+    if (ws !== me || me.readyState !== WebSocket.OPEN) return;
+    alive = false; me.send("ping");
+    setTimeout(() => { if (!alive) { me.close(); lost(); } }, 3_000);
   };
 }
 /** 로그인이 풀려서 못 잇는 것이면 안내로 간다 */
@@ -88,7 +104,7 @@ async function again() {
   try { await api("/api/me"); } catch (e) { if ((e as { status?: number }).status === 401) return start(); }
   connect();
 }
-const wakeUp = () => { if (state && document.visibilityState === "visible") { tries = 0; connect(); } };
+const wakeUp = () => { if (state && document.visibilityState === "visible") { tries = 0; probe(); connect(); } };
 document.addEventListener("visibilitychange", wakeUp);
 addEventListener("online", wakeUp);
 
@@ -129,6 +145,9 @@ const acts: Record<string, (k: string, b: HTMLElement) => void> = {
   },
   close: () => dlg.close(),
 };
+const ctx: Ctx = { api, toast, screen, openSheet, start, state: () => state, close: () => dlg.close() };
+const pages = account(ctx);
+Object.assign(acts, pages.acts);
 document.addEventListener("click", (e) => {
   if (e.target === dlg) return dlg.close();
   const b = (e.target as HTMLElement).closest<HTMLElement>("button[data-a]");
@@ -142,11 +161,13 @@ async function start() {
   const hash = location.hash.slice(1);
   try {
     if (location.pathname === "/open" && hash) { history.replaceState(null, "", "/"); await api("/api/open", { ticket: hash }); }
-    else if (hash) { jumpTo = decodeURIComponent(hash); history.replaceState(null, "", "/"); }
+    else if (hash && location.pathname !== "/link") { jumpTo = decodeURIComponent(hash); history.replaceState(null, "", "/"); }
     await api("/api/me");
+    if (location.pathname !== "/") history.replaceState(null, "", "/");
   } catch (e) {
     const { status, message } = e as { status?: number; message: string };
-    if (status) return screen(`<h1>MobiParty</h1><p class="extra">${esc(message)}</p>`);
+    if (status === 401) { ws = undefined; return pages.link(location.pathname === "/link" ? hash : "", message); }
+    if (status) return screen(`${LOGO}<p class="extra">${esc(message)}</p>`);
     say("다시 연결하는 중이에요");
     timer = window.setTimeout(start, 3_000);
     return;

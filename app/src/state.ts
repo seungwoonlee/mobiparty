@@ -3,7 +3,7 @@ import type { Char, Role, Tier } from "./rules";
 
 export type State = {
   type: "state";
-  me: { member: number; name: string; admin: boolean; rest: boolean; status: "online" | "grace" | "game_off" | "offline"; current: number | null; chars: Char[]; picks: string[] };
+  me: { member: number; name: string; admin: boolean; /** 관리자에게만: 기다리는 가입 신청 */ waiting: number; rest: boolean; status: "online" | "grace" | "game_off" | "offline"; current: number | null; chars: Char[]; picks: string[] };
   online: { member: number; name: string; job: string; cp: number; off: boolean }[];
   tiers: Tier[];
   lists: {
