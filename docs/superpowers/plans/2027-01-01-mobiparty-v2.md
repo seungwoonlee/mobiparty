@@ -2,7 +2,7 @@
 
 > **작업하는 에이전트에게:** 필수 하위 스킬: superpowers:subagent-driven-development 또는 superpowers:executing-plans로 작업 단위마다 진행한다. 단계는 체크박스(`- [ ]`)로 표시한다.
 
-상태: **작업 0 진행 중.** 작업 1부터는 시험 결과를 반영한 뒤 사용자 확인을 받고 시작한다.
+상태: **작업 1 완료.** 작업 0은 다른 레이드·어비스 기록과 시험 화면 지우기만 남았다. 작업은 `mobiparty-v2` 브랜치에서 한다.
 
 **목표:** 접속한 길드원끼리 갈 수 있는 곳을 알려 주고 "갈래요"를 모으는 서비스를 Cloudflare 위에 만든다.
 
@@ -98,7 +98,7 @@
 
 ## 작업 1: 판단 규칙
 
-**파일:** 만들기 `app/package.json`, `app/vitest.config.ts`, `app/wrangler.jsonc`, `app/src/rules.ts`, `app/src/catalog.ts`, 시험 `app/test/rules.test.ts`
+**파일:** 만들기 `app/package.json`, `app/tsconfig.json`, (`app/vitest.config.ts`와 `app/wrangler.jsonc`는 서버 코드가 생기는 작업 2에서 만든다) `app/src/rules.ts`, `app/src/catalog.ts`, 시험 `app/test/rules.test.ts`
 
 **다음 작업에 내주는 것:**
 ```ts
@@ -115,7 +115,7 @@ export function bestTier(tiers: Tier[], dungeon: string, people: { member: numbe
 ```
 `catalog.ts`는 `export const CATALOG: Tier[]`로 기획서 표의 10줄을 담는다. `over`(압도 전투력)는 시안 `recruit-board.html`의 `D` 배열 값을 쓴다.
 
-- [ ] **1단계: 시험을 먼저 쓴다.**
+- [x] **1단계: 시험을 먼저 쓴다.**
   - `권장 경계`: 어비스 어려움에서 전투력 111,000·저항 3,200은 `canEnter`가 true, 110,999는 false, 저항 3,199는 false
   - `4인 조합`: 전사·사제·궁수·화염술사 → true. 전사·전사·사제·궁수 → false
   - `8인 조합`: 탱1·힐1·딜6 → true. 힐 없이 8명 → false
@@ -125,10 +125,10 @@ export function bestTier(tiers: Tier[], dungeon: string, people: { member: numbe
   - `주간 초기화`: `seenAt`이 지난주이고 `abyssLeft: 0`인 캐릭터는 월요일 06:00 KST 전 false, 06:00 정각 true. `done`도 같다
   - `횟수 모름`: `raidLeft: null`이면 막지 않는다
   - `자리`: 탱 2·힐 1이 누른 4인 → `extra` 1명, `missing`은 `["딜","딜"]`
-- [ ] **2단계:** `npx vitest run test/rules.test.ts` → 함수가 없어 실패
-- [ ] **3단계:** 구현한다. `possible`은 자리를 하나씩 되짚는 방식 대신 **탱 후보 × 힐 후보 쌍을 돌며** 나머지 자리를 채울 수 있는 사람 수를 센다(4인은 딜 2명 이상, 8인은 아무나 6명 이상). `must`가 쌍에도 나머지에도 들 수 없으면 그 쌍은 버린다.
-- [ ] **4단계:** 같은 명령 → 모두 통과
-- [ ] **5단계:** 커밋 `판단 규칙과 던전 표 추가`
+- [x] **2단계:** `npx vitest run test/rules.test.ts` → 함수가 없어 실패
+- [x] **3단계:** 구현한다. `possible`은 자리를 하나씩 되짚는 방식 대신 **탱 후보 × 힐 후보 쌍을 돌며** 나머지 자리를 채울 수 있는 사람 수를 센다(4인은 딜 2명 이상, 8인은 아무나 6명 이상). `must`가 쌍에도 나머지에도 들 수 없으면 그 쌍은 버린다.
+- [x] **4단계:** 같은 명령 → 모두 통과
+- [x] **5단계:** 커밋 `판단 규칙과 던전 표 추가`
 
 ## 작업 2: 가입과 승인
 
