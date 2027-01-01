@@ -72,6 +72,28 @@ describe("갈래요", () => {
     await y!.c.info({ job: "사제" });
     expect(x!.b.names(ABYSS)).toEqual(["가람"]);
   });
+  test("게임을 끄고 1분이 지나면 갈래요와 모집이 지워지고, 다시 켜도 돌아오지 않는다", async () => {
+    const { p: [x, y] } = await party(["길드장", "전사"], ["가람", "사제"]);
+    await x!.b.send({ type: "join", tier: ABYSS });
+    await y!.b.send({ type: "recruit", tier: ABYSS, floor: 111_000 });
+    await y!.c.send({ type: "game_off" }); after(59_000); await tick();
+    expect(y!.b.state().me.picks).toEqual([ABYSS]);
+    await y!.c.send({ type: "game_off" }); // 같은 소식이 또 와도 시간을 새로 세지 않는다
+    after(61_000); await tick();
+    expect([y!.b.state().me.picks, y!.b.state().me.status, x!.b.list(ABYSS).recruit]).toEqual([[], "game_off", null]);
+    await y!.c.info({ job: "사제" });
+    expect(x!.b.names(ABYSS)).toEqual(["길드장"]);
+    expect(await y!.b.send({ type: "join", tier: ABYSS })).toBeUndefined();
+    after(200_000); await tick();
+    expect(x!.b.names(ABYSS)).toEqual(["길드장", "가람"]);
+  });
+  test("게임을 1분 안에 다시 켜면 갈래요가 계속 남는다", async () => {
+    const { p: [x, y] } = await party(["길드장", "전사"], ["가람", "사제"]);
+    await y!.b.send({ type: "join", tier: ABYSS });
+    await y!.c.send({ type: "game_off" }); after(50_000); await y!.c.info({ job: "사제" });
+    after(120_000); await tick();
+    expect(x!.b.names(ABYSS)).toEqual(["가람"]);
+  });
   test("그 던전의 이번 주 횟수를 다 쓰면 저절로 사라진다", async () => {
     const { p: [x, y] } = await party(["길드장", "전사"], ["가람", "궁수"]);
     for (const t of [ABYSS, "eirel-veryhard", "kabrak-veryhard"]) { await x!.b.send({ type: "join", tier: t }); await y!.b.send({ type: "join", tier: t }); }

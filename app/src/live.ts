@@ -80,12 +80,14 @@ export class Live {
   }
   private dungeons = (ids: string[]) => { const known = new Set(this.store.tiers().map((t) => t.dungeon)); return ids.filter((d) => known.has(d)); };
 
-  /** 살아 있는 커넥터 연결로 접속 상태를 다시 정한다. 하나도 없으면 60초 유예를 시작한다 */
+  /** 살아 있는 커넥터 연결로 접속 상태를 다시 정한다. 하나도 없거나 게임이 꺼졌으면 60초 유예를 시작한다 */
   private refresh(member: number, now: number, except?: WebSocket) {
     const ties = this.ctx.getWebSockets(`connector:${member}`).filter((w) => w !== except && w.readyState === WebSocket.OPEN).map((w) => w.deserializeAttachment() as Tie).sort((a, b) => b.at - a.at);
     const best = ties.find((t) => t.char !== null) ?? ties[0];
-    if (best) this.store.setPresence(member, best.char, best.busy);
-    else this.store.startGrace(member, now + GRACE);
+    if (!best) return this.store.startGrace(member, now + GRACE);
+    const was = this.store.presence(member);
+    this.store.setPresence(member, best.char, best.busy);
+    if (best.char === null && this.store.hasPlans(member)) this.store.startGrace(member, was?.char === null && was.until !== null ? was.until : now + GRACE);
   }
 
   private fromWeb(member: number, m: Msg, now: number) {
@@ -166,7 +168,7 @@ export class Live {
       silent.add(t.member);
     }
     for (const p of this.store.presences()) {
-      if (p.until !== null && p.until <= now) this.store.goOffline(p.member);
+      if (p.until !== null && p.until <= now) live.has(p.member) ? this.store.endPlans(p.member) : this.store.goOffline(p.member);
       else if (p.until === null && !live.has(p.member)) {
         if (silent.has(p.member)) this.store.goOffline(p.member);
         else this.store.startGrace(p.member, now + GRACE); // 서버가 다시 켜지며 끊긴 연결

@@ -7,7 +7,7 @@ export type Info = { realm?: string; job?: string; level?: number; cp?: number }
 export type Member = { id: number; name: string; state: "pending" | "active" | "removed"; admin: boolean; /** 이 시각까지 쉰다 */ rest: number; code: string; createdAt: number; removedAt: number | null };
 export type Device = { id: number; member: number; kind: "connector" | "web"; label: string; seenAt: number };
 export type InfoUpdate = Pick<Char, "realm" | "job" | "level" | "cp" | "resist" | "raidLeft" | "abyssLeft"> & { cleared: string[]; busy: boolean };
-/** char가 null이면 게임 꺼짐. until은 끊긴 뒤 접속한 것으로 봐 주는 시각 */
+/** char가 null이면 게임 꺼짐. until은 커넥터가 끊기거나 게임이 꺼진 뒤 "갈래요"를 남겨 두는 시각 */
 export type Presence = { member: number; char: number | null; busy: boolean; until: number | null };
 export type Session = Member & { device: number; parent: number | null; kind: Device["kind"] };
 type TicketKind = "link" | "pass";
@@ -186,6 +186,9 @@ export class Store {
     this.all("INSERT INTO presence (member, char, busy, until) VALUES (?1, ?2, ?3, NULL) ON CONFLICT (member) DO UPDATE SET char = ?2, busy = ?3, until = NULL", memberId, charId, +busy);
   startGrace = (memberId: number, until: number) => this.all("UPDATE presence SET until = ? WHERE member = ? AND until IS NULL", until, memberId);
   /** 접속이 끝나면 "갈래요"와 모집도 끝난다 */
+  hasPlans = (memberId: number) => this.intents().some((i) => i.member === memberId) || [...this.recruits().values()].some((r) => r.member === memberId);
+  /** 게임을 끈 채 유예가 지났다. 커넥터는 켜져 있으니 접속 표시는 남긴다 */
+  endPlans(memberId: number) { for (const t of ["intent", "recruit"]) this.all(`DELETE FROM ${t} WHERE member = ?`, memberId); this.all("UPDATE presence SET until = NULL WHERE member = ?", memberId); }
   goOffline(memberId: number) { for (const t of ["presence", "intent", "recruit"]) this.all(`DELETE FROM ${t} WHERE member = ?`, memberId); }
 
   // ---- 던전, "갈래요", 모집
