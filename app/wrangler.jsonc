@@ -1,0 +1,10 @@
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "mobiparty",
+  "main": "src/index.ts",
+  "compatibility_date": "2026-12-01",
+  "workers_dev": true,
+  // 비밀 값 INVITE, ADMIN_CODE는 여기 적지 않는다. 이 PC에서는 .dev.vars, 공개할 때는 wrangler secret put
+  "durable_objects": { "bindings": [{ "name": "GUILD", "class_name": "Guild" }] },
+  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["Guild"] }]
+}

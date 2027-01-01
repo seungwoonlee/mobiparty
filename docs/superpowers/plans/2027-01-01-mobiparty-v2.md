@@ -2,7 +2,7 @@
 
 > **작업하는 에이전트에게:** 필수 하위 스킬: superpowers:subagent-driven-development 또는 superpowers:executing-plans로 작업 단위마다 진행한다. 단계는 체크박스(`- [ ]`)로 표시한다.
 
-상태: **작업 1 완료.** 작업 0은 다른 레이드·어비스 기록과 시험 화면 지우기만 남았다. 작업은 `mobiparty-v2` 브랜치에서 한다.
+상태: **작업 2까지 완료.** 작업 0은 다른 레이드·어비스 기록과 시험 화면 지우기만 남았다. 작업은 `mobiparty-v2` 브랜치에서 한다.
 
 **목표:** 접속한 길드원끼리 갈 수 있는 곳을 알려 주고 "갈래요"를 모으는 서비스를 Cloudflare 위에 만든다.
 
@@ -143,18 +143,18 @@ export function hash(token: string): Promise<string>;       // SHA-256
 export type Member = { id: number; name: string; state: "pending" | "active" | "removed"; admin: boolean; rest: boolean; code: string; createdAt: number; removedAt: number | null };
 export type Device = { id: number; member: number; kind: "connector" | "web"; label: string; seenAt: number };
 ```
-표: `member`, `device`(토큰은 해시만), `char`, `intent`, `recruit`, `tier`, `push_sub`, `alert_log`, `ticket`, `attempt`. DO 이름은 `guild` 하나로 고정하고 `new_sqlite_classes`로 등록한다.
+표: `member`, `device`(토큰은 해시만), `char`, `intent`, `recruit`, `tier`, `push_sub`, `alert_log`, `ticket`, `attempt`. 표는 쓰는 작업에서 하나씩 만든다(작업 2는 `member`, `device`, `attempt`). DO 이름은 `guild` 하나로 고정하고 `new_sqlite_classes`로 등록한다.
 
 | 주소 | 하는 일 |
 |---|---|
 | `POST /api/join` `{invite, name, info, label}` | 신청을 만들고 `{token, code}`를 준다. `code`는 4자리 확인 번호 |
 | `GET /api/me` | 내 상태 `{state, name, admin, code}` |
 | `POST /api/admin/claim` `{code}` | 관리자가 한 명도 없을 때만 관리자 코드로 첫 길드장 등록 |
-| `GET /api/admin/members`, `POST /api/admin/approve` `{id}`, `POST /api/admin/reject` `{id}`, `POST /api/admin/role` `{id, admin}` | 관리자만 |
+| `GET /api/admin/members`, `POST /api/admin/approve` `{id, existing}`(목록에서 본 `existing`을 그대로 보낸다. 그사이 같은 이름이 승인됐으면 409), `POST /api/admin/reject` `{id}`, `POST /api/admin/role` `{id, admin}` | 관리자만 |
 
-인증은 `Authorization: Bearer`(커넥터) 또는 `__Host-mp` 쿠키(웹, HttpOnly·Secure·SameSite=Lax). 쿠키로 들어온 쓰기 요청과 WebSocket은 `Origin`이 같은 주소인지 확인한다. 비밀 값: `INVITE`, `ADMIN_CODE`.
+인증은 `Authorization: Bearer`(커넥터) 또는 `__Host-mp` 쿠키(웹, HttpOnly·Secure·SameSite=Lax). 쿠키로 들어온 쓰기 요청과 WebSocket은 `Origin`이 같은 주소인지 확인한다. 비밀 값: `INVITE`, `ADMIN_CODE`. 관리자 코드도 같은 IP에서 한 시간에 5번까지만 받는다.
 
-- [ ] **1단계: 시험을 쓴다.**
+- [x] **1단계: 시험을 쓴다.**
   - 초대코드가 틀리면 403, 이름이 비었거나 12자를 넘으면 400
   - 신청 직후 `/api/me`는 `pending`, `/api/admin/members`는 403
   - 승인하면 같은 토큰으로 `active`
@@ -162,10 +162,10 @@ export type Device = { id: number; member: number; kind: "connector" | "web"; la
   - `claim`은 두 번째부터 409, 코드가 틀리면 403
   - 같은 IP에서 한 시간에 신청 5번을 넘으면 429, 대기 신청이 30개면 429
   - DB의 `device` 표에 원래 토큰 문자열이 없다
-- [ ] **2단계:** `npx vitest run test/join.test.ts` → 실패
-- [ ] **3단계:** 구현한다.
-- [ ] **4단계:** 같은 명령 → 통과
-- [ ] **5단계:** 커밋 `가입 신청과 길드장 승인 추가`
+- [x] **2단계:** `npx vitest run test/join.test.ts` → 실패
+- [x] **3단계:** 구현한다.
+- [x] **4단계:** 같은 명령 → 통과
+- [x] **5단계:** 커밋 `가입 신청과 길드장 승인 추가`
 
 ## 작업 3: 기기 연결, 끊기, 지우기
 
