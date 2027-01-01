@@ -1,4 +1,5 @@
 mod cli;
+mod startup;
 
 use std::{fs, path::PathBuf, time::Duration};
 use tauri::{
@@ -79,6 +80,14 @@ fn pick_cli(app: AppHandle) -> Result<String, String> {
     Ok(s)
 }
 
+// ---- Windows를 켤 때 실행
+
+fn with_startup<T>(app: &AppHandle, f: impl FnOnce(&startup::Startup, &std::path::Path) -> std::io::Result<T>) -> Result<T, String> {
+    let off = app.path().app_config_dir().map_err(text)?.join("startup-off");
+    let name = app.config().product_name.as_deref().unwrap_or("MobiParty");
+    f(&startup::Startup::new(name, &off), &std::env::current_exe().map_err(text)?).map_err(text)
+}
+
 // ---- 창과 트레이
 
 /// 창을 만드는 명령은 async여야 Windows에서 멈추지 않는다
@@ -131,14 +140,25 @@ pub fn run() {
             let item = |id, label| MenuItem::with_id(app, id, label, true, None::<&str>);
             let (board, phone, logout, quit) = (item("board", "모집 화면 열기")?, item("phone", "기기 연결")?, item("logout", "이 PC에서 로그아웃")?, item("quit", "종료")?);
             let rest = CheckMenuItem::with_id(app, "rest", "오늘은 쉬기", true, false, None::<&str>)?;
+            // 개발판은 등록하지 않는다
+            let on = !cfg!(debug_assertions) && with_startup(app.handle(), |s, exe| s.init(exe)).unwrap_or(false);
+            let boot = CheckMenuItem::with_id(app, "startup", "Windows 시작 시 실행", !cfg!(debug_assertions), on, None::<&str>)?;
             let line = PredefinedMenuItem::separator(app)?;
             TrayIconBuilder::with_id("main")
                 .icon(app.default_window_icon().unwrap().clone())
                 .tooltip("MobiParty")
-                .menu(&Menu::with_items(app, &[&board, &phone, &rest, &line, &logout, &quit])?)
+                .menu(&Menu::with_items(app, &[&board, &phone, &rest, &boot, &line, &logout, &quit])?)
                 .show_menu_on_left_click(true)
-                .on_menu_event(|app, e| match e.id.as_ref() {
+                .on_menu_event(move |app, e| match e.id.as_ref() {
                     "quit" => app.exit(0),
+                    "startup" => {
+                        // 누르면 체크 표시는 이미 바뀌어 있다
+                        let on = boot.is_checked().unwrap_or(false);
+                        if let Err(e) = with_startup(app, |s, exe| s.set(on, exe)) {
+                            let _ = boot.set_checked(!on);
+                            app.dialog().message(format!("설정을 바꾸지 못했어요.\n{e}")).title("MobiParty").show(|_| {});
+                        }
+                    }
                     "logout" => {
                         let a = app.clone();
                         app.dialog()
