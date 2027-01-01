@@ -1,5 +1,6 @@
 // 접속, 캐릭터, "갈래요", 모집. 바뀔 때마다 update() 한 곳에서 정리하고 모두에게 알린다.
-import { canEnter, nextSix, pickChar, possible, roleOf, seats, weekOk, type Char, type Person, type Role, type Tier } from "./rules";
+import { combos, decide, wake, type Alert, type Guest, type World } from "./alerts";
+import { canEnter, nextSix, pickChar, possible, roleOf, seats, weekOk, type Char, type Role, type Tier } from "./rules";
 import type { InfoUpdate, Store } from "./store";
 import { clean } from "./text";
 
@@ -10,7 +11,6 @@ class No extends Error {}
 
 /** 연결마다 붙여 두는 값. 서버가 쉬었다 깨어나도 남는다 */
 type Tie = { member: number; device: number; kind: "connector" | "web"; at: number; char: number | null; busy: boolean };
-export type Guest = Person & { name: string; current: number; busy: boolean; rest: boolean };
 type Msg = Record<string, unknown>;
 
 export type State = {
@@ -40,7 +40,8 @@ function readInfo(m: Msg): InfoUpdate | "off" | null {
 export class Live {
   /** 같은 내용을 두 번 보내지 않는다 */
   private sent = new WeakMap<WebSocket, string>();
-  constructor(private ctx: DurableObjectState, private store: Store) {
+  private wakeAt = 0;
+  constructor(private ctx: DurableObjectState, private store: Store, private notify: (a: Alert) => void) {
     ctx.setWebSocketAutoResponse(new WebSocketRequestResponsePair("ping", "pong"));
   }
 
@@ -152,12 +153,17 @@ export class Live {
   /** 모든 변화가 지나가는 곳: 정리 → 알림 → 화면 */
   update(now: number) {
     this.tidy(now);
-    this.broadcast(now);
+    this.store.forgetFull();
+    const w = this.world(now);
+    w.holds = this.store.holds(combos(w, now), now);
+    for (const a of decide(w, this.store.alertLog(), now)) { this.store.logAlert(a, now); this.notify(a); }
+    this.wakeAt = wake(w, this.store.alertLog(), now);
+    this.broadcast(w, now);
   }
   /** 다음에 저절로 바뀔 일이 있는 시각 */
   nextCheck(now: number): number {
     const quiet = this.ctx.getWebSockets().some((w) => (w.deserializeAttachment() as Tie).kind === "connector") ? now + SILENT : Infinity;
-    return Math.min(quiet, ...this.store.presences().map((p) => p.until ?? Infinity));
+    return Math.min(quiet, this.wakeAt > now ? this.wakeAt : Infinity, ...this.store.presences().map((p) => p.until ?? Infinity));
   }
 
   private tidy(now: number) {
@@ -187,21 +193,30 @@ export class Live {
     }
   }
 
+  private world(now: number): World {
+    const guests = this.guests(now), here = new Set(guests.map((g) => g.member)), tiers = this.store.tiers(), byId = new Map(guests.flatMap((g) => g.chars).map((c) => [c.id, c]));
+    const intents = this.store.intents().filter((i) => here.has(i.member)), recruits = this.store.recruits();
+    return { tiers, guests, holds: [], lists: new Map(tiers.map((t) => {
+      const joined = intents.filter((i) => i.tier === t.id).map((i) => byId.get(i.char)!);
+      return [t.id, { floor: recruits.get(t.id)?.floor ?? t.rec, joined, missing: seats(t, joined).missing }];
+    })) };
+  }
+
   /** 인원으로 세는 사람: 게임까지 켠 접속자 */
   private guests(now: number): Guest[] {
     const members = new Map(this.store.active().map((m) => [m.id, m])), chars = Map.groupBy(this.store.chars(), (c) => c.member);
     return this.store.presences().flatMap((p) => {
       const m = members.get(p.member);
-      return m && p.char !== null ? [{ member: m.id, name: m.name, current: p.char, busy: p.busy, rest: m.rest > now, chars: chars.get(m.id) ?? [] }] : [];
+      return m && p.char !== null ? [{ member: m.id, name: m.name, current: p.char, rest: m.rest > now, quiet: p.busy || p.until !== null || m.rest > now, chars: chars.get(m.id) ?? [] }] : [];
     });
   }
 
-  private broadcast(now: number) {
+  private broadcast({ tiers, guests, lists: seated }: World, now: number) {
     const sockets = this.ctx.getWebSockets();
     if (!sockets.length) return;
-    const tiers = this.store.tiers(), members = this.store.active(), presence = new Map(this.store.presences().map((p) => [p.member, p]));
+    const members = this.store.active(), presence = new Map(this.store.presences().map((p) => [p.member, p]));
     const allChars = this.store.chars(), byId = new Map(allChars.map((c) => [c.id, c])), chars = Map.groupBy(allChars, (c) => c.member);
-    const guests = this.guests(now), here = new Set(guests.map((g) => g.member)), willing = guests.filter((g) => !g.rest);
+    const here = new Set(guests.map((g) => g.member)), willing = guests.filter((g) => !g.rest);
     const nameOf = new Map(members.map((m) => [m.id, m.name])), shown = (c: Char) => c.name || nameOf.get(c.member)!;
     const intents = this.store.intents(), recruits = this.store.recruits();
     const online = [...presence.values()].filter((p) => nameOf.has(p.member)).map((p) => {
@@ -211,9 +226,7 @@ export class Live {
     }).sort((a, b) => +a.off - +b.off);
     const away = members.filter((m) => !here.has(m.id) && m.rest <= now);
     const lists = tiers.map((t) => {
-      const r = recruits.get(t.id), floor = r?.floor ?? t.rec;
-      const sit = intents.filter((i) => i.tier === t.id && here.has(i.member)).map((i) => byId.get(i.char)!);
-      const missing = seats(t, sit).missing, need = (c: Char) => missing.includes("무") || missing.includes(roleOf(c.job));
+      const r = recruits.get(t.id), { floor, joined: sit, missing } = seated.get(t.id)!, need = (c: Char) => missing.includes("무") || missing.includes(roleOf(c.job));
       return {
         floor, t, tier: t.id, joined: sit.map((c) => ({ member: c.member, name: shown(c), job: c.job })),
         recruit: r ? { member: r.member, by: nameOf.get(r.member)!, floor: r.floor } : null,

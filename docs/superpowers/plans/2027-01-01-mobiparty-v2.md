@@ -2,7 +2,7 @@
 
 > **작업하는 에이전트에게:** 필수 하위 스킬: superpowers:subagent-driven-development 또는 superpowers:executing-plans로 작업 단위마다 진행한다. 단계는 체크박스(`- [ ]`)로 표시한다.
 
-상태: **작업 5까지 완료.** 작업 0은 다른 레이드·어비스 기록과 시험 화면 지우기만 남았다. 작업은 `mobiparty-v2` 브랜치에서 한다.
+상태: **작업 6까지 완료.** 작업 0은 다른 레이드·어비스 기록과 시험 화면 지우기만 남았다. 작업은 `mobiparty-v2` 브랜치에서 한다.
 
 **목표:** 접속한 길드원끼리 갈 수 있는 곳을 알려 주고 "갈래요"를 모으는 서비스를 Cloudflare 위에 만든다.
 
@@ -271,7 +271,7 @@ export type Log = { member: number; kind: Alert["kind"]; tier: string; at: numbe
 export const LIMITS = { comboHoldMs: 60_000, comboPerMemberMs: 3_600_000, comboPerDungeonMs: 86_400_000, oneMs: 1_800_000 };
 export function decide(world: World, log: Log, now: number): Alert[];   // World = 접속자, 캐릭터, 명단, 모집, 조합이 생긴 시각
 ```
-- [ ] **1단계: 시험을 쓴다.**
+- [x] **1단계: 시험을 쓴다.**
   - 조합이 59초면 없음, 60초면 갈 수 있는 사람 모두에게 `combo`
   - 세 던전이 함께 가능하면 한 사람에게 알림 하나, `tiers` 3개
   - 같은 던전의 입문과 어려움이 모두 가능하면 어려움만
@@ -285,8 +285,8 @@ export function decide(world: World, log: Log, now: number): Alert[];   // World
     - combo 여러 곳: `"시즌3 어비스, 에이렐에 갈 수 있는 사람들이 접속해 있어요. 같이 갈래요?"`
     - one: `"시즌3 어비스에 3명 모였어요. 힐러를 기다리고 있어요"`
     - full: `"시즌3 어비스에 4명 다 모였어요. 게임에서 만나요"`
-- [ ] **2~4단계:** 실패 확인 → 구현 → `npx vitest run test/alerts.test.ts` 통과. DO는 상태가 바뀔 때와 알람에서 `decide`를 부르고, 다음 알람은 유예 끝, 조합 60초, 제한이 풀리는 시각, 하루 정리 가운데 가장 이른 때로 잡는다.
-- [ ] **5단계:** 커밋 `세 가지 알림 판단 추가`
+- [x] **2~4단계:** 실패 확인 → 구현 → `npx vitest run test/alerts.test.ts` 통과. DO는 상태가 바뀔 때와 알람에서 `decide`를 부르고, 다음 알람은 유예 끝, 조합 60초, 제한이 풀리는 시각, 하루 정리 가운데 가장 이른 때로 잡는다.
+- [x] **5단계:** 커밋 `세 가지 알림 판단 추가`
 
 ## 작업 7: 알림 보내기
 

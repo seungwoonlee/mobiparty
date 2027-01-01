@@ -43,7 +43,7 @@ export class Guild extends DurableObject<Cloudflare.Env> {
   constructor(ctx: DurableObjectState, env: Cloudflare.Env) {
     super(ctx, env);
     this.store = new Store(ctx.storage);
-    this.live = new Live(ctx, this.store);
+    this.live = new Live(ctx, this.store, (a) => this.send(`connector:${a.member}`, { type: "alert", title: a.title, body: a.body, tier: a.tiers[0] }));
     ctx.blockConcurrencyWhile(async () => {
       this.sweepAt = (await ctx.storage.get<number>("sweepAt")) ?? 0;
       if (!this.sweepAt) await ctx.storage.put("sweepAt", (this.sweepAt = Date.now() + DAY));

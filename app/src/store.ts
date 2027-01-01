@@ -1,3 +1,4 @@
+import type { Alert, Hold, Log } from "./alerts";
 import { CATALOG } from "./catalog";
 import { weekStart, type Char, type Tier } from "./rules";
 
@@ -47,6 +48,8 @@ export class Store {
         done TEXT NOT NULL DEFAULT '[]', seen_at INTEGER NOT NULL, UNIQUE (member, realm, job));
       CREATE TABLE IF NOT EXISTS presence (member INTEGER PRIMARY KEY, char INTEGER, busy INTEGER NOT NULL, until INTEGER);
       CREATE TABLE IF NOT EXISTS intent (member INTEGER NOT NULL, tier TEXT NOT NULL, char INTEGER NOT NULL, at INTEGER NOT NULL, PRIMARY KEY (member, tier));
+      CREATE TABLE IF NOT EXISTS hold (member INTEGER NOT NULL, tier TEXT NOT NULL, since INTEGER NOT NULL, PRIMARY KEY (member, tier));
+      CREATE TABLE IF NOT EXISTS alert_log (member INTEGER NOT NULL, kind TEXT NOT NULL, tier TEXT NOT NULL, at INTEGER NOT NULL);
       CREATE TABLE IF NOT EXISTS recruit (tier TEXT PRIMARY KEY, member INTEGER NOT NULL, floor INTEGER NOT NULL);
     `);
     // 처음 한 번만 채운다. 길드장이 지운 난이도가 되살아나지 않게 표가 없을 때만
@@ -130,7 +133,7 @@ export class Store {
   private lastAdmin = (id: number) => this.count("member WHERE id = ? AND admin = 1 AND state = 'active'", id) > 0 && this.count("member WHERE admin = 1 AND state = 'active'") === 1;
   /** 회원에게 딸린 기록. 새 표를 만들면 여기에 더한다 */
   private wipe(id: number) {
-    for (const t of ["device", "ticket", "char", "presence", "intent", "recruit"]) this.all(`DELETE FROM ${t} WHERE member = ?`, id);
+    for (const t of ["device", "ticket", "char", "presence", "intent", "recruit", "hold", "alert_log"]) this.all(`DELETE FROM ${t} WHERE member = ?`, id);
   }
   /** 내보내기: 바로 못 들어오게 하고 이름만 30일 남긴다 */
   remove(id: number, now: number): "ok" | "missing" | "last" {
@@ -197,6 +200,22 @@ export class Store {
   setRecruit = (tierId: string, memberId: number, floor: number) => this.all("INSERT OR REPLACE INTO recruit (tier, member, floor) VALUES (?, ?, ?)", tierId, memberId, floor);
   dropRecruit = (tierId: string) => this.all("DELETE FROM recruit WHERE tier = ?", tierId);
 
+  // ---- 알림
+
+  /** 지금 가능한 조합만 남긴다. 이어지고 있는 것의 시작 시각은 그대로 둔다 */
+  holds(now: { member: number; tier: string }[], at: number): Hold[] {
+    const key = (h: { member: number; tier: string }) => `${h.member} ${h.tier}`, keep = new Set(now.map(key));
+    const old = this.all("SELECT * FROM hold") as unknown as Hold[], had = new Set(old.map(key));
+    for (const h of old) if (!keep.has(key(h))) this.all("DELETE FROM hold WHERE member = ? AND tier = ?", h.member, h.tier);
+    const fresh = now.filter((h) => !had.has(key(h))).map((h) => ({ ...h, since: at }));
+    for (const h of fresh) this.all("INSERT INTO hold (member, tier, since) VALUES (?, ?, ?)", h.member, h.tier, h.since);
+    return [...old.filter((h) => keep.has(key(h))), ...fresh];
+  }
+  alertLog = () => this.all("SELECT * FROM alert_log") as unknown as Log;
+  logAlert(a: Alert, now: number) { for (const t of a.tiers) this.all("INSERT INTO alert_log (member, kind, tier, at) VALUES (?, ?, ?, ?)", a.member, a.kind, t, now); }
+  /** 명단이 비면 다음에 모였을 때 다시 알린다 */
+  forgetFull = () => this.all("DELETE FROM alert_log WHERE kind = 'full' AND tier NOT IN (SELECT tier FROM intent)");
+
   /** 하루 한 번 오래된 것을 지운다 */
   sweep(now: number) {
     this.ctx.transactionSync(() => {
@@ -206,6 +225,7 @@ export class Store {
       }
       for (const r of this.all("SELECT id FROM device WHERE seen_at <= ?", now - IDLE)) this.dropDevice(r.id as number);
       this.all("DELETE FROM ticket WHERE expires < ?", now);
+      this.all("DELETE FROM alert_log WHERE at <= ? AND kind != 'full'", now - DAY);
       this.all("DELETE FROM attempt WHERE at <= ?", now - DAY);
     });
   }

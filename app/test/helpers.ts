@@ -101,4 +101,4 @@ export async function board(token: string) {
     /** 보내고, 거절됐으면 그 이유를 돌려준다 */
     send: async (m: unknown) => { const n = s.got.length; s.ws!.send(typeof m === "string" ? m : JSON.stringify(m)); await settle(); return s.got.slice(n).find((x) => x.type === "error")?.message as string | undefined; } };
 }
-export const tick = () => runDurableObjectAlarm(env.GUILD.get(env.GUILD.idFromName("guild")));
+export const tick = async () => { await runDurableObjectAlarm(env.GUILD.get(env.GUILD.idFromName("guild"))); await settle(); };
