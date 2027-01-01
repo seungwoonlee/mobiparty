@@ -9,17 +9,13 @@ use tauri::{
 use tauri_plugin_dialog::{DialogExt, MessageDialogButtons};
 use tauri_plugin_window_state::StateFlags;
 
-// 주소와 초대코드는 빌드할 때 넣는다. 배포판은 빠뜨리면 빌드가 실패한다.
+// 주소는 빌드할 때 넣는다. 배포판은 빠뜨리면 빌드가 실패한다. 초대코드는 공개되는 설치 파일에 넣지 않고 가입할 때 적는다.
 #[cfg(debug_assertions)]
 const SERVER: &str = match option_env!("MOBIPARTY_SERVER") { Some(s) => s, None => "http://localhost:8788" };
-#[cfg(debug_assertions)]
-const INVITE: &str = match option_env!("MOBIPARTY_INVITE") { Some(s) => s, None => "" };
 #[cfg(not(debug_assertions))]
 const SERVER: &str = env!("MOBIPARTY_SERVER");
 #[cfg(not(debug_assertions))]
-const INVITE: &str = env!("MOBIPARTY_INVITE");
-#[cfg(not(debug_assertions))]
-const _: () = assert!(!INVITE.is_empty() && SERVER.len() > 8 && SERVER.as_bytes()[SERVER.len() - 1] != b'/', "MOBIPARTY_SERVER는 끝에 /가 없는 주소, MOBIPARTY_INVITE는 초대코드");
+const _: () = assert!(SERVER.len() > 8 && SERVER.as_bytes()[SERVER.len() - 1] != b'/', "MOBIPARTY_SERVER는 끝에 /가 없는 주소");
 
 struct Rest(CheckMenuItem<Wry>);
 
@@ -28,8 +24,8 @@ fn text(e: impl std::fmt::Display) -> String {
 }
 
 #[tauri::command]
-fn config() -> (String, String) {
-    (SERVER.into(), INVITE.into())
+fn config() -> &'static str {
+    SERVER
 }
 
 // ---- 인증: Windows 자격 증명 관리자

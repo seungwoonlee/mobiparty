@@ -8,7 +8,7 @@ import { isPermissionGranted, requestPermission, sendNotification } from "@tauri
 import { start, step, tooltip, type Info, type Seen, type Status } from "./game";
 
 const REPEAT = 5 * 60_000, RAID_TAIL = 60_000, KICKED = 4003;
-const [SERVER, INVITE] = await invoke<[string, string]>("config");
+const SERVER = await invoke<string>("config");
 const tray = await TrayIcon.getById("main"), win = getCurrentWindow();
 const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
 const esc = (s: string) => s.replace(/[&<>"]/g, (c) => `&#${c.charCodeAt(0)};`);
@@ -33,7 +33,7 @@ async function toast(title: string, body: string) {
 function joinPage(message = "") {
   phase = "join"; token = null; state = null; say("가입 전");
   const old = localStorage.getItem("name") ?? ""; // 예전 판이 남긴 이름
-  void page(`<h2>처음 한 번만 이름을 적어 주세요</h2><form id="join"><label for="name">대표 캐릭터 이름</label><input id="name" required maxlength="12" autocomplete="off" value="${esc(old)}"><button>가입 신청</button></form>`);
+  void page(`<h2>처음 한 번만 적어 주세요</h2><form id="join"><label for="name">대표 캐릭터 이름</label><input id="name" required maxlength="12" autocomplete="off" value="${esc(old)}"><label for="invite">길드 초대코드</label><input id="invite" required maxlength="40" autocomplete="off"><button>가입 신청</button></form>`);
   why(message);
 }
 function pendingPage(name: string, code: string) {
@@ -181,8 +181,8 @@ document.addEventListener("submit", async (e) => {
   button.disabled = true; why();
   try {
     if (form.id === "join") {
-      const name = $<HTMLInputElement>("name").value.trim(), d = await maybe("get_my_info");
-      const r = await api<{ token: string }>("/api/join", { invite: INVITE, name, label: "Windows PC", info: { realm: d?.RealmName, job: d?.EnabledCombatJobDisplayName, level: d?.Level, cp: d?.CombatScore?.Value } });
+      const name = $<HTMLInputElement>("name").value.trim(), invite = $<HTMLInputElement>("invite").value.trim(), d = await maybe("get_my_info");
+      const r = await api<{ token: string }>("/api/join", { invite, name, label: "Windows PC", info: { realm: d?.RealmName, job: d?.EnabledCombatJobDisplayName, level: d?.Level, cp: d?.CombatScore?.Value } });
       await invoke("token_set", { t: r.token });
       token = r.token;
       for (const k of ["name", "names", "settings"]) localStorage.removeItem(k);

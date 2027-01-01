@@ -25,17 +25,16 @@ node bots.ts open                    # 가짜 길드장의 모집 화면 주소(
 1. `app`에서 `node keys.mjs`. 비밀 값 세 개가 `app/.env.public.json`에 생긴다. git에는 들어가지 않는다. 잃어버리면 모든 휴대폰이 알림을 다시 켜야 하므로 따로 보관한다.
 2. `npx wrangler deploy`. 끝에 나오는 `https://….workers.dev`가 서버 주소다.
 3. `npx wrangler secret bulk .env.public.json`.
-4. 커넥터를 그 주소로 만든다. 두 값이 없으면 빌드가 멈춘다.
+4. 커넥터를 그 주소로 만든다. 주소가 없으면 빌드가 멈춘다.
 
 ```powershell
 cd tray
 $env:MOBIPARTY_SERVER = "https://….workers.dev"
-$env:MOBIPARTY_INVITE = (Get-Content ../app/.env.public.json | ConvertFrom-Json).INVITE
 $env:RUSTFLAGS = "--remap-path-prefix=$HOME=~"   # 실행 파일에 내 PC 경로가 남지 않게
 npm run tauri build
 ```
 
-5. `tray/src-tauri/target/release/bundle/nsis/`의 설치 파일을 깐다. 이름을 적고, "길드장이라면"을 펼쳐 `ADMIN_CODE`를 넣으면 첫 길드장이 된다.
-6. 다른 길드원은 이름만 적고, 길드장이 모집 화면에서 확인 번호를 맞춰 보고 승인한다.
+5. `tray/src-tauri/target/release/bundle/nsis/`의 설치 파일을 깐다. 이름과 초대코드를 적고, "길드장이라면"을 펼쳐 `ADMIN_CODE`를 넣으면 첫 길드장이 된다.
+6. 다른 길드원은 이름과 초대코드를 적고, 길드장이 모집 화면에서 확인 번호를 맞춰 보고 승인한다.
 
-서버만 고쳤으면 `npx wrangler deploy`만 다시 한다. 초대코드나 주소가 바뀌면 커넥터도 다시 나눠야 한다.
+서버만 고쳤으면 `npx wrangler deploy`만 다시 한다. 주소가 바뀌면 커넥터도 다시 나눠야 한다. 초대코드는 설치 파일에 들어 있지 않아 `npx wrangler secret put INVITE`로 바꾸면 된다.

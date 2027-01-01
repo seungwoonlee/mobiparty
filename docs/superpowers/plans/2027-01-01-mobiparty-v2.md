@@ -340,7 +340,7 @@ export function decide(world: World, log: Log, now: number): Alert[];   // World
 
 **Rust 명령:**
 ```rust
-fn config() -> (String, String)                                  // 서버 주소, 초대코드
+fn config() -> &'static str                                      // 서버 주소. 초대코드는 가입할 때 적는다
 fn token_get() -> Option<String>; fn token_set(t: String) -> Result<(), String>; fn token_clear() -> Result<(), String>
 fn run_cli(cmd: String) -> Result<String, String>                // 허용 목록: get_my_info, get_activity, get_growth_guide, get_quests, get_current_environment
 fn pick_cli() -> Result<String, String>                          // 사용자가 게임 폴더의 CLI를 고른다
