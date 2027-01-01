@@ -6,7 +6,6 @@
 |---|---|
 | `app/` | 서버와 모집 화면 (Cloudflare Workers) |
 | `tray/` | 커넥터 (Windows 트레이, Tauri) |
-| `server/` | NAS에서 돌던 예전 서버. 옮기기가 끝날 때까지 그대로 둔다 |
 | `docs/` | 기획서, 계획서, 시안 |
 
 ## 이 PC에서 돌려 보기
@@ -32,6 +31,7 @@ node bots.ts open                    # 가짜 길드장의 모집 화면 주소(
 cd tray
 $env:MOBIPARTY_SERVER = "https://….workers.dev"
 $env:MOBIPARTY_INVITE = (Get-Content ../app/.env.public.json | ConvertFrom-Json).INVITE
+$env:RUSTFLAGS = "--remap-path-prefix=$HOME=~"   # 실행 파일에 내 PC 경로가 남지 않게
 npm run tauri build
 ```
 
